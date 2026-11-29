@@ -14,7 +14,6 @@ signal shot_resolved(log: ShotLog)
 signal judgement_pending()
 
 @export var flow: TurnFlow
-@export var rules: EightBallRules
 @export var playback: ShotPlayback
 @export var rack_view: BallRack
 @export var simulation: PoolSimulation
@@ -129,7 +128,7 @@ func _on_phase(phase: String, player: int) -> void:
 				# authoritative COMMIT when it arrives and chooses the next phase.
 				judgement_pending.emit()
 				return
-			var ruling := MatchJudge.judge_and_apply(rules, simulation,
+			var ruling := MatchJudge.judge_and_apply(simulation,
 				_shot, _outcome, _params, state, rack, rack_view, simulation.layout)
 			judgement_made.emit(ruling)
 			if ruling.game_over:

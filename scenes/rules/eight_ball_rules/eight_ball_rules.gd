@@ -1,6 +1,11 @@
 extends Node
 class_name EightBallRules
 
+## Test-only oracle. Retired from gameplay after parity with the engine's
+## shared Rust judge; the fixture and parity harnesses still use it to check
+## that the Rust port keeps the same 54 rulings. No scene should wire this
+## node into a live match.
+##
 ## BCA eight-ball ruling: `ShotOutcome`, `ShotParams`, `ShotEvent` array,
 ## and the `MatchState` as it was BEFORE the shot in, one `Judgement` out.
 ## Events are ground truth: the core's `outcome.foul` stays advisory and

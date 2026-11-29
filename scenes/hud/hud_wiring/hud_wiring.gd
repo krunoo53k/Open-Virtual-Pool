@@ -17,10 +17,9 @@ var online_leave_sink: Callable = Callable()
 var _hud: Hud
 var _state: MatchState
 
-func wire(hud_view: Hud, rules: EightBallRules, state: MatchState) -> void:
+func wire(hud_view: Hud, state: MatchState) -> void:
 	_hud = hud_view
 	_state = state
-	rules.foul_committed.connect(_hud.on_foul_committed)
 	_hud.pocket_called.connect(_on_pocket)
 	_hud.resume_requested.connect(_on_pause_intent.bind("resume"))
 	_hud.restart_requested.connect(_on_pause_intent.bind("restart"))
@@ -30,6 +29,9 @@ func wire(hud_view: Hud, rules: EightBallRules, state: MatchState) -> void:
 
 
 func on_judgement(ruling: Judgement) -> void:
+	# The engine judge has no announcement signals; drive the foul banner from
+	# the Judgement itself. This also makes online COMMIT rulings show fouls.
+	_hud.on_foul_committed(ruling.foul_reason)
 	_hud.show_judgement(ruling)
 	_hud.show_state(_state)
 
