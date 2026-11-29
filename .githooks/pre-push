@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Direct pushes to the default branch are not allowed: work on a branch and
+# open a pull request. GitHub branch protection enforces the same rule.
+set -euo pipefail
+
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  case "$remote_ref" in
+    refs/heads/main|refs/heads/master)
+      echo "Blocked: direct push to $remote_ref." >&2
+      echo "Create a branch, commit with Conventional Commits, and open a PR." >&2
+      exit 1
+      ;;
+  esac
+done

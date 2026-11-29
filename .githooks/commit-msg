@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Enforce Conventional Commits on the subject line.
+set -euo pipefail
+
+root="$(git rev-parse --show-toplevel)"
+subject_file="$(mktemp)"
+trap 'rm -f "$subject_file"' EXIT
+head -n 1 "$1" > "$subject_file"
+python3 "$root/tools/check_commit_messages.py" "$subject_file"
