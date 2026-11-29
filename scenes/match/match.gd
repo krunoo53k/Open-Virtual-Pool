@@ -44,7 +44,6 @@ func _ready() -> void:
 	$Shooter2.shot_committed.connect(_on_shot_committed.bind(2))
 	var sequence = $MatchFlow
 	sequence.flow = $TurnFlow
-	sequence.rules = $Rules
 	sequence.playback = $ShotPlayback
 	sequence.rack_view = $BallRack
 	sequence.simulation = sim
@@ -58,7 +57,7 @@ func _ready() -> void:
 	$ShotLogInput.log_requested.connect($ShotDebugLog.dump)
 	$BallInHandInput.cue_placement_preview.connect(sequence.preview_cue_placement)
 	$BallInHandInput.cue_ball_placed.connect(sequence.apply_cue_placement)
-	$HudWiring.wire($Hud, $Rules, state)
+	$HudWiring.wire($Hud, state)
 	$HudWiring.pause_changed.connect($CursorGrab.set_ui_open)
 	$HudWiring.pocket_called.connect(func(index: int): _called_pocket = index)
 	sequence.begin()

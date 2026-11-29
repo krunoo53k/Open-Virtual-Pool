@@ -51,10 +51,10 @@ and aim spoofing).
   loses precision at the GDExtension boundary; hotseat still calls the legacy
   f32 bridge through `resolve()`.
 - **Hotseat sunset.** The f32 path has a provisional date of **2027-06-30**.
-  Parity with the Rust judge is already pinned by
-  `tools/judge_parity_test.tscn` (54 fixtures); retiring the GDScript judge for
-  hotseat is a separate cleanup step before that date.
-- **Ruling preview.** The composer calls the engine's shared Rust judge via
+  The GDScript judge has been retired from gameplay: both hotseat and online
+  now call the engine's local Rust judge. `tools/judge_parity_test.tscn` keeps
+  the GDScript implementation as a test-only oracle over 54 fixtures.
+- **Ruling preview.** The composer calls the same engine judge through
   `preview_shot_json`; the result is display-only and COMMIT always wins.
 
 ## Platform matrix

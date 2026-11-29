@@ -111,6 +111,75 @@ static func rack_dict(rack: RackState) -> Dictionary:
 	}
 
 
+static func match_dict(state: MatchState) -> Dictionary:
+	return {
+		"player": state.player,
+		"solids_player": state.solids_player,
+		"remaining": Array(state.remaining),
+		"ball_in_hand": state.ball_in_hand,
+		"break_next": state.break_next,
+	}
+
+
+## The shared Rust judge, in one local call. This is the ONLY rule decision
+## used by gameplay, hotseat and online alike; the engine runs it in-process,
+## so no network is involved. Returns an empty Judgement with a loud error if
+## the loaded extension cannot answer, rather than silently ruling a foul.
+func judge(shot: PoolShot, outcome: ShotOutcome, params: ShotParams,
+		rack: RackState, state: MatchState) -> Judgement:
+	# Go through events_of(), not the raw trace: the tools-only adapter double
+	# overrides it to script an event stream, and gameplay otherwise consumes
+	# exactly those typed events. Map ball numbers back to rack indices for the
+	# shared engine mapping (ball-ball's `other` is a number too; other kinds
+	# carry a rail/detail value directly).
+	var typed_events := events_of(shot, rack)
+	var numbers := Array(rack.numbers)
+	var engine_events: Array = []
+	for event in typed_events:
+		var a := numbers.find(event.ball)
+		var b: int = event.other
+		if event.kind == "ball-ball":
+			b = numbers.find(event.other)
+		engine_events.append({
+			"time": event.time,
+			"kind": event.kind,
+			"a": a if a >= 0 else 255,
+			"b": b if b >= 0 and b <= 255 else 255,
+			"detail": event.detail,
+		})
+	var request := {
+		"numbers": numbers,
+		"events": engine_events,
+		"state": {
+			"phase": outcome.phase,
+			"foul": outcome.foul,
+			"miscue": outcome.miscue,
+			"elapsed_time": outcome.elapsed_time,
+		},
+		"params": params_dict(params),
+		"match": match_dict(state),
+		"error": outcome.error,
+	}
+	var raw: Variant = JSON.parse_string(String(core.preview_shot_json(
+		JSON.stringify(request, "", false, true))))
+	if raw is Dictionary and (raw as Dictionary).has("judgement"):
+		return judgement_from_dict(raw["judgement"])
+	push_error("PoolSimulation: the engine judge returned no judgement")
+	return Judgement.new()
+
+
+static func judgement_from_dict(raw: Dictionary) -> Judgement:
+	var ruling := Judgement.new()
+	ruling.foul_reason = String(raw.get("foul_reason", ""))
+	ruling.next_player = clampi(int(raw.get("next_player", raw.get("player", 1))), 1, 2)
+	ruling.ball_in_hand = bool(raw.get("ball_in_hand", false))
+	ruling.re_rack = bool(raw.get("re_rack", false))
+	ruling.solids_player = clampi(int(raw.get("solids_player", 0)), 0, 2)
+	ruling.game_over = bool(raw.get("game_over", false))
+	ruling.winner = clampi(int(raw.get("winner", 0)), 0, 2)
+	return ruling
+
+
 static func _packed_floats(value: Variant) -> PackedFloat64Array:
 	var out := PackedFloat64Array()
 	for item in value:
