@@ -220,6 +220,23 @@ unchanged — only their meshes and materials were replaced.
 - `.hermes/skills/godot-composition/` — the repo-local composition skill;
   `scripts/lint_composition.py` must stay at zero errors.
 
+## Contributing
+
+Direct pushes to `main` are not allowed. Work on a branch, open a pull request,
+and use [Conventional Commits](https://www.conventionalcommits.org/) for every
+commit subject, e.g. `feat(net): add resync`, `fix: restore the confirmed rack`,
+`docs: update the platform matrix`. CI rejects subjects that do not match.
+
+Enable the local hooks once per clone so the same rules apply before a commit
+or push reaches GitHub:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+The hooks are a convenience; branch protection on `main` and the
+`conventional-commits` CI job are the authoritative checks.
+
 ## Online multiplayer — status
 
 See [`docs/online-multiplayer.md`](docs/online-multiplayer.md) for the pinned
@@ -233,9 +250,9 @@ opponent aim spoofing are accepted v1 limitations; a hash mismatch snaps and an
 C1 stage 2 is live: `RackState` carries flat core-frame f64 triples and online
 shots go through the engine's `simulate_from_intent_f64`, so no number loses
 precision at the GDExtension boundary. Hotseat still uses the legacy f32
-bridge with a provisional sunset of **2027-06-30**; the duplicate GDScript
-judge remains for hotseat only until it is retired. Parity with the Rust judge
-is already pinned by `tools/judge_parity_test.tscn` (54 fixtures).
+bridge with a provisional sunset of **2027-06-30**. The GDScript judge is
+retired from gameplay: hotseat and online both use the engine's local Rust
+judge, and `tools/judge_parity_test.tscn` pins agreement over 54 fixtures.
 
 The ruling preview calls the engine's shared Rust judge. HELLO sends the
 engine-published canary and protocol `1.0` / rules `1.0` versions.

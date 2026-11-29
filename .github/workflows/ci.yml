@@ -12,6 +12,31 @@ env:
   GODOT: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64
 
 jobs:
+  conventional-commits:
+    name: conventional-commits
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate commit subjects
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "pull_request" ]; then
+            git fetch --quiet origin "$BASE"
+            # GitHub checks out a synthetic merge commit for PRs; it is not
+            # an authored commit and must not be subject to the convention.
+            git log --no-merges --format=%s FETCH_HEAD..HEAD > /tmp/opencode_commit_subjects.txt
+          else
+            git log -1 --format=%s > /tmp/opencode_commit_subjects.txt
+          fi
+          python3 tools/check_commit_messages.py /tmp/opencode_commit_subjects.txt
+
   headless:
     name: Build extension + headless harnesses
     runs-on: ubuntu-latest

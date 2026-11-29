@@ -1,16 +1,16 @@
 class_name MatchJudge
 extends RefCounted
 
-## The ruling half of one shot: ask EightBallRules, fold the Judgement into the
-## composer's state and rack, and hand the ruling back. The rules decide;
-## nothing here simulates, samples a path or stores a global. MatchFlow owns
-## the phase transitions that follow, so the composer can see the Judgement.
+## The ruling half of one shot: ask the engine's shared Rust judge, fold the
+## Judgement into the composer's state and rack, and hand it back. The engine
+## decides; nothing here simulates, samples a path or stores a global.
+## MatchFlow owns the phase transitions that follow, so the composer can see
+## the Judgement.
 
-static func judge_and_apply(rules: EightBallRules, simulation: PoolSimulation,
-		shot: PoolShot, outcome: ShotOutcome, params: ShotParams, state: MatchState,
+static func judge_and_apply(simulation: PoolSimulation, shot: PoolShot,
+		outcome: ShotOutcome, params: ShotParams, state: MatchState,
 		rack: RackState, rack_view: BallRack, layout: TableLayout) -> Judgement:
-	var ruling: Judgement = rules.judge_and_announce(outcome, params,
-		simulation.events_of(shot, rack), state)
+	var ruling := simulation.judge(shot, outcome, params, rack, state)
 	var removed := outcome.pocketed.duplicate()
 	removed.append_array(outcome.off_table)
 	RulingApply.apply(state, ruling, removed)
