@@ -25,7 +25,7 @@ func _ready() -> void:
 	_check(buttons is TitleButtons, "title buttons are missing")
 	if buttons != null:
 		for button_name in ["PlayButton", "OptionsButton", "QuitButton"]:
-			_check(buttons.get_node_or_null("Menu/" + button_name) is Button, "button missing: " + button_name)
+			_check(buttons.get_node_or_null("Frame/Menu/" + button_name) is Button, "button missing: " + button_name)
 	_check(MainMenu.MATCH_SCENE == MATCH_PATH, "Play does not target the match scene")
 	_panel.display_mode_changed.connect(_on_display_mode_changed)
 	_panel.input_remapped.connect(_on_input_remapped)

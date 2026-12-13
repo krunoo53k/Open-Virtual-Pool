@@ -18,12 +18,14 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -270.0
-offset_top = -190.0
-offset_right = 270.0
-offset_bottom = 190.0
+offset_left = -264.5
+offset_top = -226.5
+offset_right = 264.5
+offset_bottom = 226.5
 color = Color(0.07, 0.22, 0.16, 0.55)
 
+; Frame carries no fixed size: it centers and grows to wrap the menu plus
+; the theme's panel margins, so content changes cannot overflow the panel.
 [node name="Frame" type="PanelContainer" parent="."]
 layout_mode = 1
 anchors_preset = 8
@@ -31,48 +33,33 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -270.0
-offset_top = -190.0
-offset_right = 270.0
-offset_bottom = 190.0
 
-[node name="Menu" type="VBoxContainer" parent="."]
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -170.0
-offset_top = -130.0
-offset_right = 170.0
-offset_bottom = 130.0
-grow_horizontal = 2
-grow_vertical = 2
+[node name="Menu" type="VBoxContainer" parent="Frame"]
+layout_mode = 2
 theme_override_constants/separation = 18
 
-[node name="Title" type="Label" parent="Menu"]
+[node name="Title" type="Label" parent="Frame/Menu"]
 theme_type_variation = &"Title"
 text = "OPEN VIRTUAL POOL"
 horizontal_alignment = 1
 
-[node name="Subtitle" type="Label" parent="Menu"]
+[node name="Subtitle" type="Label" parent="Frame/Menu"]
 theme_type_variation = &"Caption"
 text = "BCA 8-BALL   ·   HOTSEAT TWO PLAYER"
 horizontal_alignment = 1
 
-[node name="PlayButton" type="Button" parent="Menu"]
+[node name="PlayButton" type="Button" parent="Frame/Menu"]
 custom_minimum_size = Vector2(320, 0)
 text = "Play (hotseat 2P)"
 
-[node name="OnlineButton" type="Button" parent="Menu"]
+[node name="OnlineButton" type="Button" parent="Frame/Menu"]
 custom_minimum_size = Vector2(320, 0)
 text = "Online"
 
-[node name="OptionsButton" type="Button" parent="Menu"]
+[node name="OptionsButton" type="Button" parent="Frame/Menu"]
 custom_minimum_size = Vector2(320, 0)
 text = "Options"
 
-[node name="QuitButton" type="Button" parent="Menu"]
+[node name="QuitButton" type="Button" parent="Frame/Menu"]
 custom_minimum_size = Vector2(320, 0)
 text = "Quit"
