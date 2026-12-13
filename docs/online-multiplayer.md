@@ -52,8 +52,8 @@ and aim spoofing).
   f32 bridge through `resolve()`.
 - **Hotseat sunset.** The f32 path has a provisional date of **2027-06-30**.
   The GDScript judge has been retired from gameplay: both hotseat and online
-  now call the engine's local Rust judge. `tools/judge_parity_test.tscn` keeps
-  the GDScript implementation as a test-only oracle over 54 fixtures.
+  now call the engine's local Rust judge. `tools/judge_parity_test.tscn`
+  keeps the GDScript implementation as the oracle over 54 shots.
 - **Ruling preview.** The composer calls the same engine judge through
   `preview_shot_json`; the result is display-only and COMMIT always wins.
 

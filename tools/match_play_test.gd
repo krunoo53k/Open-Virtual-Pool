@@ -6,7 +6,7 @@ extends Node3D
 ## through a full legal game - break, open-table group, scratch and ball-in-hand,
 ## a called 8 - and asserts turn alternation, the six phases and the winner.
 ## The tools-only adapter double scripts the event stream; the turn flow,
-## EightBallRules, the typed conversion and the rack bookkeeping are real.
+## the engine judge, the typed conversion and the rack bookkeeping are real.
 
 var _fails := 0
 var _turns: Array[int] = []
