@@ -148,9 +148,9 @@ func _on_local_shot(params: ShotParams, player: int) -> void:
 		"state": _confirmed_state.duplicate(),
 		"place": place.duplicate(true),
 	}
-	# Display-only ruling preview. The engine's Rust judge is used when it is
-	# exposed; until then the existing pure GDScript judge runs on a duplicate
-	# state. The preview never mutates the live state and COMMIT always wins.
+	# Display-only ruling preview on the engine's in-process judge, run over
+	# duplicates of the confirmed rack and state. The preview never mutates
+	# the live state and COMMIT always wins.
 	var sim: PoolSimulation = match_node.get_node("Simulation")
 	var preview := RulingPreview.preview_from_shot(sim, predicted, params_wire,
 		_confirmed_rack.duplicate_rack(), _confirmed_state.duplicate())

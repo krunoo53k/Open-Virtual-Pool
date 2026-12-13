@@ -252,7 +252,8 @@ shots go through the engine's `simulate_from_intent_f64`, so no number loses
 precision at the GDExtension boundary. Hotseat still uses the legacy f32
 bridge with a provisional sunset of **2027-06-30**. The GDScript judge is
 retired from gameplay: hotseat and online both use the engine's local Rust
-judge, and `tools/judge_parity_test.tscn` pins agreement over 54 fixtures.
+judge, and `tools/judge_parity_test.tscn` pins agreement over 54 shots
+across 19 fixtures.
 
 The ruling preview calls the engine's shared Rust judge. HELLO sends the
 engine-published canary and protocol `1.0` / rules `1.0` versions.

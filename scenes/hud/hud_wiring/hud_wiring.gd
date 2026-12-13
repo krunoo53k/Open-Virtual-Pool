@@ -3,7 +3,8 @@ extends Node
 
 ## One job: route data and intents between the match composer and the Hud.
 ## The Hud stays a pure view; this node owns pause actions and forwards the
-## pocket call. Rules and phase transitions still live in the match flow.
+## pocket call. The engine judge decides rulings inside the match flow;
+## phase transitions live there too.
 
 signal pocket_called(index: int)
 signal pause_changed(open: bool)

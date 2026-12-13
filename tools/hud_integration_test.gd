@@ -1,8 +1,8 @@
 extends Node3D
 
 ## Integration acceptance for #9: the real Match composer instances the real
-## Hud. Only the adapter double scripts the shots; TurnFlow, EightBallRules and
-## every HUD leaf are real. Exit code = number of failed assertions.
+## Hud. Only the adapter double scripts the shots; TurnFlow, the engine judge
+## and every HUD leaf are real. Exit code = number of failed assertions.
 
 var _fails := 0
 
