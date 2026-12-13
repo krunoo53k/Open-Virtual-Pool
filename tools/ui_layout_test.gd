@@ -38,9 +38,11 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 
-	for path in ["Backdrop", "TitleButtons/Menu", "TitleButtons/Menu/Title",
-		"TitleButtons/Menu/PlayButton", "OptionsPanel/Panel", "BootSplash"]:
+	for path in ["Backdrop", "TitleButtons/Frame", "TitleButtons/Frame/Menu",
+		"TitleButtons/Frame/Menu/Title", "TitleButtons/Frame/Menu/PlayButton",
+		"OptionsPanel/Panel", "BootSplash"]:
 		_bounds(menu, path)
+	_menu_wrapped_in_frame(menu)
 	for path in ["TurnStatus", "BallTracker", "FoulBanner", "ResultBanner",
 		"ResultBackdrop", "CalledPocketPicker", "PauseMenu"]:
 		_bounds(hud, path)
@@ -74,6 +76,34 @@ func _bounds(host: Node, path: String) -> void:
 		_fail("clipped: %s size %s min %s" % [path, control.size, minimum])
 
 
+## Regression: the menu outgrew its hand-sized frame when the Online button
+## arrived, leaving Quit hanging outside the panel. The frame must wrap every
+## control the menu holds, whatever the content asks for. Children are checked
+## by iteration so a button nobody remembers to list is still covered.
+func _menu_wrapped_in_frame(menu: Node) -> void:
+	var frame := menu.get_node_or_null("TitleButtons/Frame") as Control
+	if frame == null:
+		_fail("title frame missing")
+		return
+	var outer := frame.get_global_rect()
+	var box := frame.get_node_or_null("Menu") as Control
+	if box == null:
+		_fail("menu missing under the frame")
+		return
+	for path in ["Menu/Title", "Menu/Subtitle", "Menu/PlayButton",
+			"Menu/OnlineButton", "Menu/OptionsButton", "Menu/QuitButton"]:
+		if frame.get_node_or_null(path) == null:
+			_fail("menu control missing: " + path)
+	for child in box.get_children():
+		var inner := child as Control
+		if inner == null or not inner.visible:
+			continue
+		var r := inner.get_global_rect()
+		if r.position.x < outer.position.x - 1 or r.position.y < outer.position.y - 1 \
+				or r.end.x > outer.end.x + 1 or r.end.y > outer.end.y + 1:
+			_fail("menu escapes the frame: %s %s outside %s" % [child.name, r, outer])
+
+
 func _balls(hud: Node, state: MatchState) -> void:
 	var tracker := hud.get_node_or_null("BallTracker") as BallTracker
 	if tracker == null:
@@ -97,11 +127,11 @@ func _row(n: int) -> String:
 
 
 func _fonts(menu: Node) -> void:
-	var button := menu.get_node("TitleButtons/Menu/PlayButton") as Button
+	var button := menu.get_node("TitleButtons/Frame/Menu/PlayButton") as Button
 	var font: Font = button.get_theme_font("font")
 	if not (font is FontFile) or not String(font.resource_path).ends_with("SemiBold.ttf"):
 		_fail("custom button font not applied")
-	var title := menu.get_node("TitleButtons/Menu/Title") as Label
+	var title := menu.get_node("TitleButtons/Frame/Menu/Title") as Label
 	if title.get_theme_font_size("font_size") != 68:
 		_fail("title font size not applied")
 
