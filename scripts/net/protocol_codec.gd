@@ -79,10 +79,14 @@ static func dict_to_rack(d: Dictionary) -> RackState:
 ## --- Base64 little-endian fallback (protocol §4) -------------------------
 ## Godot 4.7's JSON parser moves some arbitrary 17-digit decimals by one ULP,
 ## and underflows subnormals, even though `stringify(..., full_precision=true)`
-## prints them correctly. For targets where that matters, the protocol allows
-## rack arrays to cross as base64 little-endian f64 bytes. `rack_to_wire` /
-## `wire_to_rack` implement that form; both sides must agree to use it (the
-## golden fixtures stay in the plain-array form).
+## prints them correctly. Protocol 1.1 therefore carries every prediction-
+## critical f64 - rack axes, shot params, cue placement - as base64
+## little-endian f64 bytes server -> client: bytes, not decimals, so no
+## parser is involved. `rack_to_wire` / `wire_to_rack`, `params_to_b64` /
+## `params_from_b64` and `place_to_b64` / `place_from_b64` implement the form.
+## The client -> server direction stays plain decimals: full-precision
+## stringify and serde's float_roundtrip parse are a verified lossless pair.
+
 static func encode_f64_array(values: Variant) -> String:
 	if values.is_empty():
 		return ""  # Godot's raw_to_base64 rejects an empty buffer.
@@ -96,6 +100,8 @@ static func encode_f64_array(values: Variant) -> String:
 
 
 static func decode_f64_array(text: String) -> Array[float]:
+	if text.is_empty():
+		return []  # Both sides spell an empty array as the empty string.
 	var raw := Marshalls.base64_to_raw(text)
 	var out: Array[float] = []
 	for i in range(raw.size() / 8):
@@ -114,12 +120,56 @@ static func rack_to_wire(rack: RackState) -> Dictionary:
 	}
 
 
+## Accepts both wire shapes: base64 f64 (protocol 1.1, canonical) and the
+## legacy plain arrays. b64 wins when both are present.
 static func wire_to_rack(d: Dictionary) -> RackState:
 	var rack := RackState.new()
-	rack.positions = decode_f64_array(String(d.get("positions_b64", "")))
+	var positions_b64 := String(d.get("positions_b64", ""))
+	rack.positions = decode_f64_array(positions_b64) \
+		if not positions_b64.is_empty() else _floats(d.get("positions", []))
+	var rotations_b64 := String(d.get("rotations_b64", ""))
+	rack.rotations = decode_f64_array(rotations_b64) \
+		if not rotations_b64.is_empty() else _floats(d.get("rotations", []))
 	rack.numbers = _ints(d.get("numbers", []))
-	rack.rotations = decode_f64_array(String(d.get("rotations_b64", "")))
 	return rack
+
+
+## The six stroke scalars as base64 little-endian f64, in the closed order
+## of protocol section 7. `called_pocket` is a small integer, exact in f64;
+## it rides along so one blob carries the whole stroke atomically.
+static func params_to_b64(params: ShotParams) -> String:
+	return encode_f64_array([
+		float(params.speed), float(params.level_aim_deg),
+		float(params.elevation_deg), float(params.contact_x),
+		float(params.contact_y), float(params.called_pocket),
+	])
+
+
+## The inverse. An empty dictionary means "malformed or absent": callers
+## validate before use, exactly like the plain-dict path.
+static func params_from_b64(text: String) -> Dictionary:
+	var v := decode_f64_array(text)
+	if v.size() != 6:
+		return {}
+	return {
+		"speed": v[0],
+		"level_aim_deg": v[1],
+		"elevation_deg": v[2],
+		"contact_x": v[3],
+		"contact_y": v[4],
+		"called_pocket": int(v[5]),
+	}
+
+
+static func place_to_b64(x: float, y: float) -> String:
+	return encode_f64_array([x, y])
+
+
+static func place_from_b64(text: String) -> Dictionary:
+	var v := decode_f64_array(text)
+	if v.size() != 2:
+		return {}
+	return {"x": v[0], "y": v[1]}
 
 
 ## A place is a core-frame plane point. The cue's z is the ball radius and is

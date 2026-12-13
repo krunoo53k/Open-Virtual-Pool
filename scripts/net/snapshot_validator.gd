@@ -81,15 +81,49 @@ static func _numbers(values: Variant, label: String) -> String:
 	return ""
 
 
+## Resolve one rack axis: base64 f64 (protocol 1.1) wins, the legacy plain
+## array is still accepted. Returns {"ok", "error", "values"} with `values`
+## the array every downstream shape check runs over.
+static func _axis(d: Dictionary, b64_key: String, plain_key: String) -> Dictionary:
+	var b64: Variant = d.get(b64_key, null)
+	if b64 != null:
+		if typeof(b64) != TYPE_STRING:
+			return {"ok": false, "error": b64_key + " is not a string", "values": []}
+		if String(b64).is_empty():
+			return {"ok": true, "error": "", "values": []}
+		var raw := Marshalls.base64_to_raw(String(b64))
+		if raw.size() % 8 != 0:
+			return {"ok": false, "error": b64_key + " is not a whole number of f64s",
+				"values": []}
+		var values: Array[float] = []
+		for i in range(raw.size() / 8):
+			values.append(raw.decode_double(i * 8))
+		return {"ok": true, "error": "", "values": values}
+	var plain: Variant = d.get(plain_key, null)
+	if plain == null:
+		return {"ok": false,
+			"error": "rack is missing " + plain_key + " (or " + b64_key + ")",
+			"values": []}
+	return {"ok": true, "error": "", "values": plain}
+
+
 ## Validate a rack snapshot. Layout may be a TableLayout or a geometry
 ## Dictionary; when null only the permissive bounds are enforced.
 static func validate_rack(d: Variant, layout_or_null) -> Dictionary:
 	if typeof(d) != TYPE_DICTIONARY:
 		return _bad("rack is not an object")
-	var positions: Variant = d.get("positions", null)
 	var numbers: Variant = d.get("numbers", null)
-	var rotations: Variant = d.get("rotations", [])
-	if positions == null or numbers == null:
+	# Protocol 1.1: the f64 axes ride as base64 little-endian bytes; the
+	# plain-array form is legacy input only.
+	var pos_axis := _axis(d, "positions_b64", "positions")
+	if not pos_axis["ok"]:
+		return _bad(str(pos_axis["error"]))
+	var rot_axis := _axis(d, "rotations_b64", "rotations")
+	if not rot_axis["ok"]:
+		return _bad(str(rot_axis["error"]))
+	var positions: Variant = pos_axis["values"]
+	var rotations: Variant = rot_axis["values"]
+	if numbers == null:
 		return _bad("rack is missing positions or numbers")
 	var fail := _numbers(positions, "positions")
 	if fail != "":
@@ -137,7 +171,17 @@ static func validate_rack(d: Variant, layout_or_null) -> Dictionary:
 				return _bad("ball outside the bed in y: " + str(y))
 			if z < radius - Z_TOLERANCE or z > radius + Z_LIFT_LIMIT:
 				return _bad("ball height is not near the bed: " + str(z))
-	return {"ok": true, "error": "", "rack": ProtocolCodec.dict_to_rack(d)}
+	var rack := RackState.new()
+	var pos_out: Array[float] = []
+	for v in positions:
+		pos_out.append(float(v))
+	var rot_out: Array[float] = []
+	for v in rotations:
+		rot_out.append(float(v))
+	rack.positions = pos_out
+	rack.rotations = rot_out
+	rack.numbers = _ints(numbers)
+	return {"ok": true, "error": "", "rack": rack}
 
 
 static func _count(value: Variant) -> int:
@@ -159,8 +203,11 @@ static func validate_match(d: Variant) -> Dictionary:
 	if typeof(d) != TYPE_DICTIONARY:
 		return {"ok": false, "error": "match is not an object", "match": state}
 	var player := int(d.get("player", 1))
-	if player != 1 and player != 2:
-		return {"ok": false, "error": "match player is not 1 or 2", "match": state}
+	# 0 is the terminal value: the judge ends a match with `next_player: 0`
+	# and apply copies it into `state.player`, so the final COMMIT and the
+	# ROOM_STATE that follows GAME_OVER legitimately carry player 0.
+	if player != 0 and player != 1 and player != 2:
+		return {"ok": false, "error": "match player is not 0, 1 or 2", "match": state}
 	var solids := int(d.get("solids_player", 0))
 	if solids < 0 or solids > 2:
 		return {"ok": false, "error": "match solids_player out of range", "match": state}
@@ -194,7 +241,7 @@ static func _ints(value: Variant) -> PackedInt32Array:
 ## reason-word enum, the closed error-code enum (when an error is embedded),
 ## the closed GAME_OVER reasons, plus the same snapshot gates above.
 static func validate_commit(d: Variant) -> Dictionary:
-	var result := {"ok": false, "error": "", "commit": null}
+	var result := {"ok": false, "error": "", "commit": null, "params": {}, "place": {}}
 	if typeof(d) != TYPE_DICTIONARY:
 		result["error"] = "commit is not an object"
 		return result
@@ -209,14 +256,49 @@ static func validate_commit(d: Variant) -> Dictionary:
 	if not is_finite(seq) or seq < 0.0 or floorf(seq) != seq:
 		result["error"] = "commit seq is negative, non-finite or fractional"
 		return result
+	# Protocol 1.1: params and place ride as base64 f64 blobs; the legacy
+	# plain-object forms are still accepted. Either way every value must be
+	# finite, and the decoded dicts come back for the session to normalize.
+	var params_b64: Variant = d.get("params_b64", null)
 	var params: Variant = d.get("params", null)
-	if typeof(params) != TYPE_DICTIONARY:
-		result["error"] = "commit params is not an object"
+	var decoded_params: Dictionary = {}
+	if params_b64 != null:
+		if typeof(params_b64) != TYPE_STRING:
+			result["error"] = "commit params_b64 is not a string"
+			return result
+		decoded_params = ProtocolCodec.params_from_b64(String(params_b64))
+		if decoded_params.is_empty():
+			result["error"] = "commit params_b64 does not decode to six f64s"
+			return result
+	elif typeof(params) == TYPE_DICTIONARY:
+		decoded_params = params
+	else:
+		result["error"] = "commit params is missing or not an object"
 		return result
 	for key in SHOT_KEYS:
-		if not params.has(key) or not _finite_number(params[key]):
+		if not decoded_params.has(key) or not _finite_number(decoded_params[key]):
 			result["error"] = "commit params field is missing or non-finite: " + key
 			return result
+	# An echoed placement is optional, but when present it must be two finite
+	# numbers: it moves the cue in the opponent's replay before simulation.
+	var place_b64: Variant = d.get("place_b64", null)
+	var place: Variant = d.get("place", null)
+	var decoded_place: Dictionary = {}
+	if place_b64 != null:
+		if typeof(place_b64) != TYPE_STRING:
+			result["error"] = "commit place_b64 is not a string"
+			return result
+		decoded_place = ProtocolCodec.place_from_b64(String(place_b64))
+		if decoded_place.is_empty():
+			result["error"] = "commit place_b64 does not decode to two f64s"
+			return result
+	elif place != null:
+		if typeof(place) != TYPE_DICTIONARY \
+				or not _finite_number(place.get("x", null)) \
+				or not _finite_number(place.get("y", null)):
+			result["error"] = "commit place is present but is not {x, y} finite numbers"
+			return result
+		decoded_place = place
 	if str(d.get("hash", "")).is_empty():
 		result["error"] = "commit hash is empty"
 		return result
@@ -266,4 +348,6 @@ static func validate_commit(d: Variant) -> Dictionary:
 			return result
 	result["ok"] = true
 	result["commit"] = d
+	result["params"] = decoded_params
+	result["place"] = decoded_place
 	return result

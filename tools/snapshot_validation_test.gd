@@ -74,6 +74,63 @@ func _ready() -> void:
 		ProtocolCodec.parse(ProtocolCodec.stringify(over_commit)))
 	if not over_ok["ok"]:
 		_fail("game-over commit without reason was rejected: " + str(over_ok["error"]))
+	# Protocol 1.1: the b64 wire shapes the server emits must validate too,
+	# decode bit-exactly, and stay closed to malformed payloads.
+	var hostile := 0.1801463961601262
+	var b64_rack := {
+		"positions_b64": ProtocolCodec.encode_f64_array(
+			[0.25, 0.5625, RADIUS, hostile, 0.5, RADIUS]),
+		"numbers": [0, 1],
+		"rotations_b64": "",
+	}
+	_accept(b64_rack, layout, "b64 rack, strict")
+	var b64_parsed := SnapshotValidator.validate_rack(b64_rack, layout)
+	var b64_positions: Array = b64_parsed["rack"].positions
+	if b64_positions.size() != 6 or b64_positions[3] != hostile:
+		_fail("b64 rack did not decode bit-exactly")
+	_reject({
+		"positions_b64": ProtocolCodec.encode_f64_array([0.25, 0.5625, RADIUS]),
+		"numbers": [0, 1],
+		"rotations_b64": "",
+	}, layout, "b64 rack with a truncated axis")
+	_reject({
+		"positions_b64": 7,
+		"numbers": [0, 1],
+		"rotations_b64": "",
+	}, layout, "b64 rack with a non-string axis")
+	# A rack that is missing both shapes must still be rejected.
+	_reject({"numbers": [0, 1]}, layout, "rack with neither axis shape")
+	var b64_commit := {
+		"seq": 1,
+		"params_b64": ProtocolCodec.encode_f64_array(
+			[8.0, 90.0, 0.0, 0.0, 0.0, -1.0]),
+		"place_b64": ProtocolCodec.place_to_b64(hostile, 0.5625),
+		"hash": "77cb21802fe44b16",
+		"judgement": {"foul_reason": "", "game_over": false, "winner": 0},
+		"match": _good_commit()["match"],
+		"rack": b64_rack,
+		"duration": 2.0,
+		"remaining_time": 25.0,
+		"events": [],
+	}
+	var b64_commit_ok := SnapshotValidator.validate_commit(
+		ProtocolCodec.parse(ProtocolCodec.stringify(b64_commit)))
+	if not b64_commit_ok["ok"]:
+		_fail("b64 commit was rejected: " + str(b64_commit_ok["error"]))
+	else:
+		var decoded: Dictionary = b64_commit_ok["params"]
+		if float(decoded["called_pocket"]) != -1.0:
+			_fail("b64 commit lost the called pocket")
+		var decoded_place: Dictionary = b64_commit_ok["place"]
+		if float(decoded_place["x"]) != hostile:
+			_fail("b64 commit place did not decode bit-exactly")
+	# A non-finite value smuggled inside a b64 blob stays rejected.
+	var nan_commit := b64_commit.duplicate(true)
+	nan_commit["params_b64"] = ProtocolCodec.encode_f64_array(
+		[NAN, 90.0, 0.0, 0.0, 0.0, -1.0])
+	var nan_ok := SnapshotValidator.validate_commit(nan_commit)
+	if nan_ok["ok"]:
+		_fail("a commit with a NaN in params_b64 was accepted")
 	if _fails.is_empty():
 		print("SNAPSHOT VALIDATION OK: malformed frames rejected before the core")
 	else:
