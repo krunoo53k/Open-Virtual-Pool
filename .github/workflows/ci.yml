@@ -8,6 +8,11 @@ on:
 env:
   # Pinned in compat/compat.json; keep both in step when the engine moves.
   ENGINE_REF: 145dd3f2f2e33894afedcbcac05a3ca78e6ae2c0
+  # The online server revision the end-to-end run builds against. It carries
+  # the protocol fixes this harness depends on (ROOM_JOINED seat binding,
+  # COMMIT place echo, base64 exact f64 transport, bounded COMMIT events);
+  # bump it together with the server repo.
+  SERVER_REF: 73b0a64a2e8c99319c65ba57203461fc7ceda9eb
   GODOT_VERSION: 4.7.2-stable
   GODOT: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64
 
@@ -147,6 +152,12 @@ jobs:
             echo "skip: no online harness scenes landed yet"
           fi
           for scene in "${scenes[@]}"; do
+            case "$scene" in
+              tools/online_e2e_test.tscn)
+                echo "skip here: $scene runs in the end-to-end step"
+                continue
+                ;;
+            esac
             echo "::group::$scene"
             "$GODOT" --headless --path . "res://$scene"
             echo "::endgroup::"
@@ -166,11 +177,36 @@ jobs:
                 echo "skip here: $scene runs in the online harness step"
                 continue
                 ;;
+              tools/online_e2e_test.tscn)
+                echo "skip here: $scene runs in the end-to-end step"
+                continue
+                ;;
             esac
             echo "::group::$scene"
             "$GODOT" --headless --path . "res://$scene"
             echo "::endgroup::"
           done
+
+      # The cross-repo acceptance run (server plan §6): the REAL server
+      # binary, built from the pinned server revision, played by two real
+      # client seats to a winner with every shot hash reconciled. Needs the
+      # imported project and the engine extension from the steps above.
+      - name: Checkout online server (pinned)
+        uses: actions/checkout@v4
+        with:
+          repository: krunoo53k/Open-Virtual-Pool-Server
+          ref: ${{ env.SERVER_REF }}
+          path: server
+
+      - name: Build online server (release)
+        working-directory: server
+        run: cargo build --release
+
+      - name: Cross-repo end-to-end acceptance run
+        run: |
+          set -euxo pipefail
+          OVPS_SERVER_BIN="$PWD/server/target/release/open-virtual-pool-server" \
+            "$GODOT" --headless --path . res://tools/online_e2e_test.tscn
 
       # Known-failing at baseline on this machine, pending input-harness
       # triage. This is the ONLY continue-on-error step in the workflow:
