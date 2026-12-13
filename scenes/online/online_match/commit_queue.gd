@@ -34,6 +34,11 @@ func peek() -> Dictionary:
 	return _items[0]
 
 
+## Read-only view of everything queued, oldest first.
+func items() -> Array[Dictionary]:
+	return _items.duplicate()
+
+
 func pop() -> Dictionary:
 	if _items.is_empty():
 		return {}

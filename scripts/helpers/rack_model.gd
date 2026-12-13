@@ -58,10 +58,20 @@ static func head_spot(layout: TableLayout) -> Vector3:
 	return Vector3(layout.length * 0.25, layout.ball_radius, -layout.width * 0.5)
 
 
-## `spot` arrives from ball-in-hand in Godot's frame; the setter converts.
-static func respot_cue(rack: RackState, spot: Vector3) -> void:
+## Exact core-frame respot: the three f64 components go straight into the
+## rack, with no Vector3 round trip. Online hash reconciliation needs the
+## cue at exactly (place.x, place.y, radius) - the values the server respots
+## at (server `shot.rs`), with the rotation untouched, exactly as the server
+## leaves it. The display-frame path (`set_position` through `core_triple`)
+## quantizes the cue height to f32 and zeroes the rotation, which diverges
+## from the server by an ULP and breaks every ball-in-hand shot.
+static func respot_cue_core(rack: RackState, x: float, y: float, z: float) -> void:
 	var index := rack.numbers.find(0)
 	if index < 0:
 		return
-	rack.set_position(index, spot)
-	rack.set_rotation(index, Vector3.ZERO)
+	var k: int = index * 3
+	if k < 0 or k + 2 >= rack.positions.size():
+		return
+	rack.positions[k] = x
+	rack.positions[k + 1] = y
+	rack.positions[k + 2] = z

@@ -106,13 +106,15 @@ func _on_phase(phase: String, player: int) -> void:
 			turn_changed.emit(player)
 		"Striking":
 			if use_serialized_resolve:
-				# Round-trip through JSON so the prediction runs on exactly the
-				# f64 values that crossed the wire, never the caller's locals.
-				var params_wire: Variant = JSON.parse_string(JSON.stringify(
-					simulation.params_dict(_params), "", false, true))
-				var rack_wire: Variant = JSON.parse_string(JSON.stringify(
-					simulation.rack_dict(rack), "", false, true))
-				_shot = simulation.resolve_serialized(params_wire, rack_wire)
+				# The exact f64 values go straight into the simulation. The old
+				# stringify->parse round trip meant to guarantee "the values that
+				# crossed the wire", but Godot's parser is not correctly rounded
+				# and moves about one decimal in seven by an ULP; wire exactness
+				# now comes from the ingress itself (base64 f64 from the server,
+				# exact f64 physics locally), so the round trip could only
+				# corrupt the prediction.
+				_shot = simulation.resolve_serialized(simulation.params_dict(_params),
+					simulation.rack_dict(rack))
 			else:
 				_shot = simulation.resolve(_params, rack)
 			_outcome = simulation.outcome_of(_shot)
@@ -148,7 +150,7 @@ func _on_phase(phase: String, player: int) -> void:
 func preview_cue_placement(position: Vector3) -> void:
 	if flow.get_phase() != "BallInHand" or not _cue_spot_is_legal(position):
 		return
-	RackModel.respot_cue(rack, position)
+	_rack_spot_exact(position)
 	BallRackView.place_cue(rack_view, position)
 
 
@@ -157,11 +159,22 @@ func preview_cue_placement(position: Vector3) -> void:
 func apply_cue_placement(position: Vector3, resume: bool = true) -> void:
 	if flow.get_phase() != "BallInHand" or not _cue_spot_is_legal(position):
 		return
-	RackModel.respot_cue(rack, position)
+	_rack_spot_exact(position)
 	BallRackView.place_cue(rack_view, position)
 	if ball_in_hand_input != null:
 		ball_in_hand_input.deactivate()
 	if resume: flow.activate(state.player)
+
+
+## The cue triple the server would have after the same placement: core
+## (x, -z, radius) with the radius the layout reports in f64, written
+## straight into the core frame. The display-frame respot path quantizes the
+## height to f32 and zeroes the rotation; either divergence from the server's
+## (place.x, place.y, radius) respot breaks hash reconciliation on every
+## ball-in-hand shot. See RackModel.respot_cue_core.
+func _rack_spot_exact(position: Vector3) -> void:
+	var radius := float(ball_in_hand_input.layout.ball_radius)
+	RackModel.respot_cue_core(rack, position.x, -position.z, radius)
 
 
 # place_at and the preview already check this, but re-check at the writing end
