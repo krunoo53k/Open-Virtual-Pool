@@ -14,6 +14,7 @@ extends Node
 
 signal connected_to_server
 signal welcome(token: String)
+signal room_joined(data: Dictionary)
 signal room_list(rooms: Array)
 signal room_state(state: Dictionary)
 signal commit(data: Dictionary)
@@ -125,12 +126,15 @@ func _process(_delta: float) -> void:
 	var state: int = _peer.get_ready_state()
 	if state == WebSocketPeer.STATE_OPEN and previous != WebSocketPeer.STATE_OPEN:
 		_on_open()
-	elif state == WebSocketPeer.STATE_CLOSED and previous != WebSocketPeer.STATE_CLOSED:
-		_on_close()
-	while state == WebSocketPeer.STATE_OPEN and _peer.get_available_packet_count() > 0:
+	# Read every buffered frame BEFORE the close transition: `_on_close`
+	# drops the peer, and a server that answers a rejected HELLO with ERROR
+	# and closes in the same breath would otherwise have its ERROR discarded.
+	while _peer.get_available_packet_count() > 0:
 		var packet: PackedByteArray = _peer.get_packet()
 		if _peer.was_string_packet():
 			_on_data(packet.get_string_from_utf8())
+	if state == WebSocketPeer.STATE_CLOSED and previous != WebSocketPeer.STATE_CLOSED:
+		_on_close()
 	if not _active:
 		return
 	var now := Time.get_ticks_msec()
@@ -208,8 +212,16 @@ func _on_data(text: String) -> void:
 				pong.emit(rtt_ms)
 			_last_pong_ms = now
 		"WELCOME":
-			token = str(data.get("token", ""))
+			# The wire field is `session` (protocol golden fixtures); older
+			# drafts called it `token`. Accept either, prefer the wire name.
+			token = str(data.get("session", data.get("token", "")))
 			welcome.emit(token)
+		"ROOM_JOINED":
+			# Per-connection seat binding. Every other room message is an
+			# identical broadcast, so this is the only seat truth the client
+			# ever gets; _remember stores room and seat.
+			_remember(data)
+			room_joined.emit(data)
 		"ROOM_LIST":
 			room_list.emit(Array(data.get("rooms", [])))
 		"ROOM_STATE":
@@ -291,12 +303,23 @@ func _on_commit(data: Dictionary) -> void:
 		error_received.emit("malformed", "commit rack: " + str(rack_check["error"]),
 			int(data.get("seq", -1)))
 		return
-	last_confirmed_rack = ProtocolCodec.rack_to_dict(rack_check["rack"])
+	# Protocol 1.1 exact transport: fold the validated b64 fields back into
+	# the plain shapes every consumer already reads. The decoded values are
+	# exact f64 (bytes, not decimals), so no downstream code can touch a
+	# lossy parse of a prediction-critical number.
+	var out := data.duplicate()
+	out["rack"] = ProtocolCodec.rack_to_dict(rack_check["rack"])
+	out["params"] = check["params"].duplicate(true)
+	if check["place"].is_empty():
+		out.erase("place")
+	else:
+		out["place"] = check["place"].duplicate(true)
+	last_confirmed_rack = out["rack"]
 	last_confirmed_match = _match_to_dict(SnapshotValidator.validate_match(data.get("match", {}))["match"])
 	last_seen_seq = int(data["seq"])
 	in_flight_seq = -1
 	_remember(data)
-	commit.emit(data)
+	commit.emit(out)
 
 
 func _on_game_over(data: Dictionary) -> void:
@@ -344,6 +367,11 @@ func send_shot(seq: int, params_dict: Dictionary, place_or_null) -> bool:
 		"seq": seq,
 		"params": params_dict,
 	}
+	# The server parses called_pocket as an integer; Godot's JSON round trips
+	# turn every number into a float, and a "-1.0" on the wire is a malformed
+	# frame. Pin the one integer field back before serialization.
+	var params: Dictionary = message["params"]
+	params["called_pocket"] = int(params.get("called_pocket", -1))
 	if place_or_null != null:
 		message["place"] = place_or_null
 	in_flight_seq = seq
@@ -395,16 +423,20 @@ func send_ready(ready: bool) -> bool:
 
 
 func send_resync(last_seen: int) -> bool:
+	# RESYNC_REQUEST is {room, last_seen_seq} exactly: the server parses with
+	# deny_unknown_fields, so the session token must NOT ride along (it is
+	# already bound to this socket).
 	return send({
 		"type": "RESYNC_REQUEST",
 		"room": room_id,
-		"token": token,
 		"last_seen_seq": last_seen,
 	})
 
 
 func send_leave() -> bool:
-	return send({"type": "ROOM_LEFT", "room": room_id})
+	# ROOM_LEFT carries the seat the server itself already knows; the field is
+	# part of the closed message shape and must be present.
+	return send({"type": "ROOM_LEFT", "room": room_id, "seat": max(seat, 0)})
 
 
 func send_rematch(ready: bool) -> bool:

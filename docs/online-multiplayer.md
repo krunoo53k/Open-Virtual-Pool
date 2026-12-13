@@ -11,7 +11,7 @@ online mode. v1 is server-authoritative with a thin, untrusted client.
 | `core` | `145dd3f2f2e33894afedcbcac05a3ca78e6ae2c0` | Engine merge commit of PR #7 (`feat/online-multiplayer-engine`). |
 | `rules` | `860b664886536e742ccb0a07a2823d9bc13a78ab` | Shared `pool-rules` revision. |
 | `intent` | `860b664886536e742ccb0a07a2823d9bc13a78ab` | Shared `pool-intent` revision. |
-| `protocol` | `1.0` | Online protocol doc revision; §13 is the threat model. |
+| `protocol` | `1.1` | Online protocol doc revision; §13 is the threat model. 1.1 adds the base64 exact transport for prediction-critical f64s. |
 | `model` | `1.10` | Model version reported by the loaded engine. |
 | `canary` | `c8ee370c4195017f` | Engine-published three-shot canary sent in HELLO. |
 
@@ -68,19 +68,48 @@ and aim spoofing).
 The engine's E0 spike also ran the pure-Rust crates and the corpus under
 wasm32-wasip1 as a determinism lane. That is not browser playback.
 
-## Serialization caveat and the base64 fallback
+## Serialization caveat and the exact transport (protocol 1.1)
 
-Godot 4.7's `JSON.parse_string` shifts some arbitrary 17-significant-digit f64
-values by one ULP and underflows subnormals, even though
-`JSON.stringify(..., full_precision=true)` prints them correctly. The engine
-side reads the same text with a correctly-rounding JSON reader, so the two can
-disagree. `ProtocolCodec` implements the protocol §4 fallback:
-`rack_to_wire()` / `wire_to_rack()` carry the flat arrays as base64
-little-endian f64 bytes, and `tools/f64_bit_pattern_test.tscn` pins 601
-arbitrary bit patterns through a full frame. The online pipeline must agree
-with the server to use that form before launch; the plain form remains the
-fixture shape until then. Prediction always runs on the values that came back
-from the wire, never on the caller's locals.
+Godot 4.7's `JSON.parse_string` moves about one decimal in seven of the
+server's 17-significant-digit f64 literals by one ULP, value-dependently -
+even though `JSON.stringify(..., full_precision=true)` prints them correctly.
+The server side reads the same text with a correctly-rounding JSON reader
+(serde `float_roundtrip`), so plain decimals over server → client produce a
+*different* rack on the client and every prediction hash desyncs. The
+client → server direction is verified lossless: full-precision stringify
+emits shortest round-trip decimals and serde parses them exactly.
+
+Protocol 1.1 therefore carries every prediction-critical f64 - rack
+positions/rotations (`positions_b64` / `rotations_b64`), shot params
+(`params_b64`: the five stroke scalars plus `called_pocket`, six f64 in
+closed order) and cue placement (`place_b64`: x, y) - as RFC 4648 standard
+base64 of their little-endian f64 bytes, server → client. Bytes, not
+decimals: no parser is involved on either side. Both peers hand-roll the
+codec (the server has no base64 crate and CI builds `--locked` against the
+committed `Cargo.lock`); an empty array is spelled `""` because Godot's
+`raw_to_base64` rejects empty buffers. Non-hash-critical floats (timers,
+preview aim) stay plain decimals. `ProtocolCodec` implements the client side
+(`rack_to_wire` / `wire_to_rack`, `params_to_b64` / `params_from_b64`,
+`place_to_b64` / `place_from_b64`), the server emits the same shape, and
+`tools/f64_bit_pattern_test.tscn` pins 601 arbitrary bit patterns through a
+full frame. The plain decimal forms remain accepted on input for the legacy
+fixtures and older peers.
+
+Prediction always runs on the values that crossed the wire: local shots on
+the exact pre-stringify f64s (the verified-lossless pair above), opponent
+shots on the base64-decoded COMMIT fields, normalized at the session
+boundary so no consumer can touch a lossy parse of a prediction-critical
+number.
+
+`COMMIT.events` is capped at 256 by the server (`COMMIT_MAX_EVENTS`). Godot's
+`WebSocketPeer` closes a socket with code 1009 for frames above 64 KiB, and a
+busy shot's event trace can exceed 100 KB; the cap keeps every COMMIT near
+20 KB. Events are wire diagnostics - prediction and hash reconciliation use
+the b64 rack/params and the two hash fields - so truncating the trace never
+changes a verdict. The client's `_place_to_wire` and local shot params fold
+`-0.0` to `+0.0` for the same reason: the decimal wire prints signed zero as
+`0.0`, the server parses that as `+0.0`, and the engine's final-state hash
+distinguishes the two.
 
 ## E0 fact check — resolved
 

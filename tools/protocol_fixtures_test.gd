@@ -39,6 +39,9 @@ func _ready() -> void:
 	# The catalogue's two error paths must both be present and closed.
 	if not fixtures.has("ERROR_version_mismatch") or not fixtures.has("ERROR_canary_mismatch"):
 		_fail("one of the two ERROR paths is missing")
+	# Protocol 1.1: the b64 exact-transport shapes must round-trip and
+	# decode bit-exactly on both the codec and the validator side.
+	_b64_checks()
 	if _fails.is_empty():
 		print("PROTOCOL FIXTURES OK: %d golden frames round-trip at full precision" % fixtures.size())
 	else:
@@ -76,6 +79,133 @@ func _same(a: Variant, b: Variant) -> bool:
 
 func _fail(note: String) -> void:
 	_fails.append(note)
+
+
+## `x == y` cannot tell -0.0 from 0.0; only the encoded bits can.
+func _same_bits(a: float, b: float) -> bool:
+	var ba := PackedByteArray()
+	ba.resize(8)
+	ba.encode_double(0, a)
+	var bb := PackedByteArray()
+	bb.resize(8)
+	bb.encode_double(0, b)
+	return ba == bb
+
+
+## Protocol 1.1 exact-transport checks: the b64 shapes the server emits must
+## round-trip through stringify/parse as opaque strings and decode to values
+## bit-identical to the originals - including the hostile decimal that a
+## plain parse would move by an ULP.
+func _b64_checks() -> void:
+	# The interop vector both peers pin (Godot probe vs Rust to_le_bytes).
+	if ProtocolCodec.encode_f64_array([1.0]) != "AAAAAAAA8D8=":
+		_fail("b64 encoding of 1.0 diverges from the pinned interop vector")
+	if ProtocolCodec.encode_f64_array([]) != "":
+		_fail("empty f64 array must encode as the empty string")
+	if not ProtocolCodec.decode_f64_array("").is_empty():
+		_fail("empty b64 string must decode to an empty array")
+	# Bit-exact round trip over values a naive decimal parse corrupts.
+	# A GDScript `-0.0` literal folds to +0.0, so the signed zero rides in
+	# as raw bytes: sign bit set, everything else zero.
+	var neg_zero := PackedByteArray([0, 0, 0, 0, 0, 0, 0, 128]).decode_double(0)
+	var hostile_vals := [HOSTILE, 0.1 + 0.2, neg_zero, 1e-300, 0.9652000069618225]
+	var back := ProtocolCodec.decode_f64_array(
+		ProtocolCodec.encode_f64_array(hostile_vals))
+	if back.size() != hostile_vals.size():
+		_fail("f64 array round trip changed the length")
+	else:
+		for i in range(hostile_vals.size()):
+			if not _same_bits(back[i], hostile_vals[i]):
+				_fail("f64 array round trip changed element %d" % i)
+	# The params and place blobs.
+	var params := ShotParams.new()
+	params.speed = HOSTILE
+	params.level_aim_deg = 0.1 + 0.2
+	params.elevation_deg = neg_zero
+	params.contact_x = 1e-300
+	params.contact_y = 0.9652000069618225
+	params.called_pocket = 3
+	var decoded_params := ProtocolCodec.params_from_b64(
+		ProtocolCodec.params_to_b64(params))
+	if decoded_params.size() != 6:
+		_fail("params blob did not decode to six fields")
+	else:
+		if not _same_bits(float(decoded_params["speed"]), params.speed):
+			_fail("params blob lost the hostile speed")
+		if not _same_bits(float(decoded_params["elevation_deg"]), neg_zero):
+			_fail("params blob lost signed zero")
+		if int(decoded_params["called_pocket"]) != 3:
+			_fail("params blob lost the called pocket")
+	# Well-formed base64 of the wrong length must decode to empty, never crash.
+	if not ProtocolCodec.params_from_b64("AAAA").is_empty():
+		_fail("wrong-length params blob must decode to empty")
+	var place := ProtocolCodec.place_from_b64(
+		ProtocolCodec.place_to_b64(HOSTILE, 0.5625))
+	if place.size() != 2 or float(place["x"]) != HOSTILE \
+			or float(place["y"]) != 0.5625:
+		_fail("place blob did not round-trip bit-exactly")
+	# A COMMIT frame in the wire shape the server emits: stringify/parse must
+	# leave the b64 strings untouched and the validator must accept the frame.
+	var rack := RackState.new()
+	rack.positions = [0.25, 0.5625, 0.028575, HOSTILE, 0.5, 0.028575]
+	rack.numbers = PackedInt32Array([0, 1])
+	rack.rotations = []
+	var commit := {
+		"type": "COMMIT",
+		"room": "room-1",
+		"seq": 7,
+		"params_b64": ProtocolCodec.params_to_b64(params),
+		"place_b64": ProtocolCodec.place_to_b64(HOSTILE, 0.5625),
+		"hash": "77cb21802fe44b16",
+		"state_hash": "c95a466c72b36337",
+		"outcome": {
+			"phase": "settled", "elapsed_time": 3.5, "foul": false,
+			"miscue": false, "pocketed": [], "off_table": [], "error": "",
+		},
+		"events": [],
+		"judgement": {
+			"foul_reason": "", "next_player": 2, "ball_in_hand": false,
+			"re_rack": false, "solids_player": 0, "game_over": false,
+			"winner": 0,
+		},
+		"match": _match(),
+		"rack": ProtocolCodec.rack_to_wire(rack),
+		"duration": 3.5,
+		"remaining_time": 26.5,
+	}
+	var parsed: Variant = ProtocolCodec.parse(
+		ProtocolCodec.stringify(commit))
+	if typeof(parsed) != TYPE_DICTIONARY:
+		_fail("b64 COMMIT frame did not survive the wire")
+		return
+	var check := SnapshotValidator.validate_commit(parsed)
+	if not check["ok"]:
+		_fail("validator rejected the b64 COMMIT frame: " + str(check["error"]))
+		return
+	if not _same(check["params"], _params_from_b64_expected(params)):
+		_fail("validator decoded the b64 params to different values")
+	var rack_check := SnapshotValidator.validate_rack(parsed["rack"], null)
+	if not rack_check["ok"]:
+		_fail("validator rejected the b64 rack: " + str(rack_check["error"]))
+		return
+	var rack_out: RackState = rack_check["rack"]
+	if rack_out.positions.size() != 6:
+		_fail("b64 rack decoded to the wrong length")
+	elif rack_out.positions[3] != HOSTILE:
+		_fail("b64 rack lost the hostile position by an ULP")
+	elif rack_out.numbers.size() != 2 or int(rack_out.numbers[1]) != 1:
+		_fail("b64 rack lost the ball numbers")
+
+
+func _params_from_b64_expected(params: ShotParams) -> Dictionary:
+	return {
+		"speed": params.speed,
+		"level_aim_deg": params.level_aim_deg,
+		"elevation_deg": params.elevation_deg,
+		"contact_x": params.contact_x,
+		"contact_y": params.contact_y,
+		"called_pocket": params.called_pocket,
+	}
 
 
 func _params() -> Dictionary:
