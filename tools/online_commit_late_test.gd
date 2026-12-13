@@ -36,13 +36,15 @@ func _ready() -> void:
 		guard += 1
 	_check(game.get_phase() == "Judging", "local playback reached Judging")
 	_check(online._active_commit.is_empty(), "no commit yet while judging is held")
-	# The authoritative result arrives late (latency / slow server).
-	fake.commit.emit({"seq": 1, "params": PoolSimulation.params_dict(params),
+	# The authoritative result arrives late (latency / slow server). Protocol
+	# seq semantics: ROOM_STATE seq 0 means "next expected shot is 0", so the
+	# break shot and its COMMIT both carry seq 0.
+	fake.commit.emit({"seq": 0, "params": PoolSimulation.params_dict(params),
 		"hash": "serverhash", "judgement": {"foul_reason": "", "next_player": 2},
 		"match": match_wire, "rack": rack_wire, "remaining_time": 25.0})
 	for _i in range(6):
 		await get_tree().process_frame
-	_check(online._confirmed_seq == 1, "a late COMMIT is applied")
+	_check(online._confirmed_seq == 0, "a late COMMIT is applied")
 	_check(game.get_phase() == "AwaitingShot", "the flow leaves Judging after a late COMMIT")
 	_check(not online._playing, "playback state is cleared")
 	print("online late commit: ", _fails, " failed assertions")

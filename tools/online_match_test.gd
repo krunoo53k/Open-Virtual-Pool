@@ -32,13 +32,16 @@ func _ready() -> void:
 		"the remote seat uses RemoteShooter")
 	_check_commit_queue()
 
-	# A confirmed snapshot from the server seeds the shared resources.
+	# A confirmed snapshot from the server seeds the shared resources. The wire
+	# seq is the *next expected* shot, so seq 1 means the break (seq 0) is
+	# already committed: _confirmed_seq tracks the last committed (0) and the
+	# next stroke goes out as seq 1.
 	var rack_wire := _wire(PoolSimulation.rack_dict(game.rack))
 	var match_wire := {
 		"player": 1, "solids_player": 0, "remaining": Array(game.state.remaining),
-		"ball_in_hand": false, "break_next": true,
+		"ball_in_hand": false, "break_next": false,
 	}
-	fake.room_state.emit({"seq": 0, "match": match_wire, "rack": rack_wire,
+	fake.room_state.emit({"seq": 1, "match": match_wire, "rack": rack_wire,
 		"remaining_time": 30.0})
 	await _frames(2)
 	_check(online._confirmed_seq == 0, "the confirmed seq is tracked")

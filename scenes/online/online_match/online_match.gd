@@ -9,7 +9,8 @@ class_name OnlineMatch
 ## Wire shapes expected from the server (see docs/online-multiplayer.md):
 ##   ROOM_STATE {seq, match, rack, remaining_time}
 ##   COMMIT     {seq, params, hash, outcome, events, judgement, match, rack,
-##               duration, remaining_time}
+##               duration, remaining_time, place?}  # place echoes a validated
+##               ball-in-hand placement so the opponent's replay matches
 ##   match      {player, solids_player, remaining, ball_in_hand, break_next}
 ##   rack       {positions: flat core f64, numbers: ints, rotations: flat core f64}
 ##   judgement  {foul_reason, next_player, ball_in_hand, re_rack,
@@ -33,7 +34,15 @@ var seat := 0  # 0 = player 1 (breaks first), 1 = player 2.
 var peer_name := ""
 var match_node: Match
 
+## The seq of the last COMMIT folded into _confirmed_rack/_confirmed_state.
+## The next shot is therefore _confirmed_seq + 1. It is -1 until the first
+## COMMIT lands; the opening ROOM_STATE (whose seq is the *next expected* one)
+## leaves it at -1 as well, which is why shooting is gated on _synced, not on
+## this value.
 var _confirmed_seq := -1
+## Set once the first authoritative snapshot has been applied. The break is
+## legal before any COMMIT exists, so the shot gate cannot be _confirmed_seq.
+var _synced := false
 var _confirmed_rack: RackState
 var _confirmed_state: MatchState
 var _last_rack_wire: Dictionary = {}
@@ -54,6 +63,11 @@ var _pending_place: Dictionary = {}
 var _latest_aim: Dictionary = {}
 var _latest_place: Dictionary = {}
 var _reconciled := true
+## Server-hash comparisons per seat, for the end-to-end acceptance run:
+## `reconciled_shots` is every shot whose local hash equalled the COMMIT,
+## `snapped_shots` every shot that had to snap to the authoritative rack.
+var reconciled_shots := 0
+var snapped_shots := 0
 var _error_message := ""
 
 
@@ -124,21 +138,47 @@ func _on_local_shot(params: ShotParams, player: int) -> void:
 		return
 	if match_node.get_phase() != "AwaitingShot":
 		return
-	if _confirmed_seq < 0:
+	if not _synced:
 		_set_status("waiting for the server before shooting")
 		return
 	var seq := _confirmed_seq + 1
-	var params_wire := _wire(JSON.stringify(
-		PoolSimulation.params_dict(params), "", false, true))
-	var rack_wire := _wire(JSON.stringify(
-		PoolSimulation.rack_dict(_confirmed_rack), "", false, true))
+	# The prediction runs on the exact f64 values that go on the wire. Godot's
+	# full-precision stringify is lossless and the server parses with
+	# float_roundtrip, so the pre-stringify values ARE the server's values -
+	# and the old stringify->parse round trip here re-ran them through Godot's
+	# naive parser, which moves about one decimal in seven by an ULP.
+	var params_wire := PoolSimulation.params_dict(params)
+	# The decimal wire cannot carry signed zero: stringify prints -0.0 as
+	# "0.0" and the server's parser yields +0.0, but the engine's final state
+	# (and its hash) distinguishes the two. A straight-up-table aim comes out
+	# of the atan2 math as -0.0 all the time, so the prediction must fold the
+	# sign away here - these are the values the server will actually simulate.
+	for key: String in ["speed", "level_aim_deg", "elevation_deg",
+			"contact_x", "contact_y"]:
+		params_wire[key] = float(params_wire[key]) + 0.0
+	var rack_wire := PoolSimulation.rack_dict(_confirmed_rack)
 	var place: Dictionary = {}
 	if _confirmed_state.ball_in_hand:
 		place = _pending_place.duplicate(true)
 		if place.is_empty():
 			place = _place_to_wire(_confirmed_rack.get_position(
 				_confirmed_rack.numbers.find(0)))
-	# Resolve from the numbers that went on the wire, before playback starts.
+	# Mirror the server's shot pipeline (server `shot.rs`): the validated
+	# placement moves the cue and its height is the implied ball radius. The
+	# prediction must simulate exactly the rack the server will simulate, or
+	# every ball-in-hand shot would hash differently for want of one moved
+	# triple. The sign flip is exact in f64, so this matches the server's
+	# (place.x, place.y, radius) bit for bit.
+	if not place.is_empty():
+		var cue_index: int = _confirmed_rack.numbers.find(0)
+		if cue_index >= 0:
+			var radius := float(
+				match_node.get_node("Simulation").layout.ball_radius)
+			var k := cue_index * 3
+			rack_wire["positions"][k + 0] = float(place["x"])
+			rack_wire["positions"][k + 1] = float(place["y"])
+			rack_wire["positions"][k + 2] = radius
+	# Resolve from the exact wire values, before playback starts.
 	var predicted: PoolShot = match_node.get_node("Simulation").resolve_serialized(
 		params_wire, rack_wire)
 	_in_flight[seq] = {
@@ -167,12 +207,30 @@ func _on_local_shot(params: ShotParams, player: int) -> void:
 
 func _on_shot_resolved(log: ShotLog) -> void:
 	if not _in_flight.has(_current_seq):
+		# An opponent's shot: the replay runs from the echoed, validated
+		# params of the COMMIT that started it. Compare the replay hash with
+		# that authoritative hash here - the commit arrived before playback,
+		# so its hash is already known. COMMIT.hash is the *event digest*;
+		# the client's ShotLog.hash is the final-state hash, whose wire twin
+		# is COMMIT.state_hash (the field documented for snap comparison).
+		if int(_active_commit.get("seq", -1)) == _current_seq:
+			_reconciled = String(_active_commit.get("state_hash", "")) == String(log.hash)
+			_count_reconciliation(_reconciled)
+			if not _reconciled:
+				_set_status("opponent replay hash differs from COMMIT; snapping")
 		return
 	var predicted := String(_in_flight[_current_seq]["hash"])
 	_reconciled = predicted == log.hash
 	if not _reconciled:
 		# Presentation only: the authoritative rack is applied on COMMIT.
 		_set_status("local hash differs from prediction; snapping on COMMIT")
+
+
+func _count_reconciliation(ok: bool) -> void:
+	if ok:
+		reconciled_shots += 1
+	else:
+		snapped_shots += 1
 
 
 func _on_local_place(position: Vector3) -> void:
@@ -211,7 +269,11 @@ func _on_room_state(message: Dictionary) -> void:
 	var match_data: Dictionary = message.get("match", {})
 	if rack_data.is_empty() or match_data.is_empty():
 		return
-	_apply_snapshot(match_data, rack_data, int(message.get("seq", -1)))
+	# The wire seq is the *next expected* shot (the server's counter), while
+	# _confirmed_seq tracks the last *committed* shot so the next one is
+	# _confirmed_seq + 1 and the COMMIT staleness/ordering checks stay exact.
+	# At the break the two coincide at 0, so the last committed is -1.
+	_apply_snapshot(match_data, rack_data, int(message.get("seq", -1)) - 1)
 	_remaining_time = float(message.get("remaining_time", 0.0))
 	_pending_place = {}
 	_activate( _confirmed_state.player)
@@ -251,7 +313,22 @@ func _try_start_next() -> void:
 	if not _in_flight.has(seq):
 		# Opponent shot: replay from the last confirmed rack with the echoed,
 		# validated params. Both seats therefore run one identical pipeline.
-		var params := _params_from_dict(_wire(message.get("params", {})))
+		# A ball-in-hand shot echoes its validated placement too: move the
+		# live cue there first, exactly as the server simulated it, or the
+		# replay would start from the pre-placement rack and hash differently.
+		var place_data: Dictionary = message.get("place", {})
+		if not place_data.is_empty():
+			# The echoed placement is the exact core-frame triple the server
+			# respotted at: write it in straight, no Vector3 round trip.
+			var sim: PoolSimulation = match_node.get_node("Simulation")
+			RackModel.respot_cue_core(match_node.rack,
+				float(place_data["x"]), float(place_data["y"]),
+				float(sim.layout.ball_radius))
+		# The COMMIT's params are already the parsed wire values (the whole
+		# frame went through ProtocolCodec.parse and the session boundary
+		# normalized the b64 carriers), so they feed _params_from_dict
+		# directly - exactly like the local path's params_wire.
+		var params := _params_from_dict(message.get("params", {}))
 		match_node.take_shot(params)
 
 
@@ -266,7 +343,10 @@ func _on_judgement_pending() -> void:
 func _apply_authoritative(message: Dictionary) -> void:
 	var seq := int(message.get("seq", -1))
 	if _in_flight.has(seq):
-		_reconciled = String(_in_flight[seq]["hash"]) == String(message.get("hash", ""))
+		# Predicted and server hashes are both final-state hashes; COMMIT.hash
+		# is the event digest, so the snap comparison reads COMMIT.state_hash.
+		_reconciled = String(_in_flight[seq]["hash"]) == String(message.get("state_hash", ""))
+		_count_reconciliation(_reconciled)
 		_in_flight.erase(seq)
 	# COMMIT always wins: fold the validated server snapshot into the live
 	# resources the existing views already read.
@@ -287,12 +367,13 @@ func _apply_authoritative(message: Dictionary) -> void:
 	_remaining_time = float(message.get("remaining_time", _remaining_time))
 	_pending_place = {}
 	if ruling.game_over:
-		flow.go_to("GameOver")
+		# Phase transitions live on TurnFlow; MatchFlow only sequences.
+		match_node.get_node("TurnFlow").go_to("GameOver")
 		_winner = ruling.winner
 		match_node.match_finished.emit(_winner)
 		finished.emit(_winner)
 	elif ruling.ball_in_hand:
-		flow.go_to("BallInHand")
+		match_node.get_node("TurnFlow").go_to("BallInHand")
 	else:
 		_activate(match_node.state.player)
 	_hold_remote_aim()
@@ -318,12 +399,83 @@ func _on_error(code: String, message: String, seq: int) -> void:
 
 
 func _on_game_over(message: Dictionary) -> void:
+	# The forced GameOver transition ends playback before in-flight shots
+	# reach Judging, but their COMMITs already exist server-side: reconcile
+	# the pending final-state hashes here instead of leaving them open.
+	_reconcile_at_game_over()
 	_winner = int(message.get("winner", 0))
-	match_node.get_node("MatchFlow").go_to("GameOver")
+	match_node.get_node("TurnFlow").go_to("GameOver")
 	match_node.match_finished.emit(_winner)
 	finished.emit(_winner)
 	_set_status("game over: player " + str(_winner) + " (" +
 		String(message.get("reason", "")) + ")")
+
+
+func _reconcile_at_game_over() -> void:
+	# Own shots whose playback the orchestrator is about to end: their
+	# COMMITs already precede GAME_OVER on the stream, so reconcile the
+	# final-state hash now instead of leaving the audit open. Queued commits
+	# and the natural drain are left completely alone - replaying them is
+	# how the last shots reconcile, and the orchestrator settles before it
+	# asserts.
+	var flushed := false
+	for seq: int in _in_flight.keys():
+		var commit: Dictionary = _active_commit \
+			if int(_active_commit.get("seq", -1)) == seq else {}
+		if commit.is_empty():
+			for queued in _commits.items():
+				if int(queued.get("seq", -1)) == seq:
+					commit = queued
+					break
+		if not commit.is_empty():
+			_count_reconciliation(
+				String(_in_flight[seq]["hash"])
+				== String(commit.get("state_hash", "")))
+			_in_flight.erase(seq)
+			if int(_active_commit.get("seq", -1)) == seq:
+				# Cleared so the shot's own playback ending later cannot
+				# count it a second time through the opponent branch.
+				_active_commit = {}
+				flushed = true
+	if flushed and _commits.size() == 0:
+		_playing = false
+		_judging_pending = false
+	# The active commit's playback was cut short by GameOver before its
+	# Judging step could fold the snapshot. An opponent replay's hash check
+	# already ran when playback started (shot_resolved fires at Striking), so
+	# nothing here counts - but folding the snapshot advances _confirmed_seq,
+	# without which the queue drain below would see a gap and stall.
+	if not _active_commit.is_empty() \
+			and int(_active_commit.get("seq", -1)) == _confirmed_seq + 1:
+		var act_rack: Dictionary = _active_commit.get("rack", {})
+		var act_match: Dictionary = _active_commit.get("match", {})
+		if not act_rack.is_empty() and not act_match.is_empty():
+			_apply_snapshot(act_match, act_rack,
+				int(_active_commit.get("seq", -1)))
+	# Queued opponent commits: animation is presentation, the hash comparison
+	# is the audit. The GameOver phase would stop any animated replay cold
+	# (_on_path_finished only advances Rolling -> Judging), so drain the
+	# queue in-process: the same inputs through the same engine call give
+	# the same hash the replay would have produced.
+	var sim: PoolSimulation = match_node.get_node("Simulation")
+	while _commits.size() > 0:
+		var message: Dictionary = _commits.peek()
+		var seq := int(message.get("seq", -1))
+		if seq != _confirmed_seq + 1:
+			break  # a shot is missing: no rack to predict from
+		_commits.pop()
+		var rack: RackState = _confirmed_rack.duplicate_rack()
+		var place_data: Dictionary = message.get("place", {})
+		if not place_data.is_empty():
+			RackModel.respot_cue_core(rack,
+				float(place_data["x"]), float(place_data["y"]),
+				float(sim.layout.ball_radius))
+		var params := _params_from_dict(message.get("params", {}))
+		var predicted: PoolShot = sim.resolve_serialized(
+			PoolSimulation.params_dict(params), PoolSimulation.rack_dict(rack))
+		_count_reconciliation(String(predicted.get_hash())
+			== String(message.get("state_hash", "")))
+		_apply_snapshot(message.get("match", {}), message.get("rack", {}), seq)
 
 
 func _on_match_finished(winner: int) -> void:
@@ -402,6 +554,7 @@ func _apply_snapshot(match_data: Dictionary, rack_data: Dictionary, seq: int) ->
 	_last_match_wire = match_data.duplicate(true)
 	_last_rack_wire = rack_data.duplicate(true)
 	_confirmed_seq = seq
+	_synced = true
 	_confirmed_rack = _rack_from_dict(rack_data)
 	_confirmed_state = _match_from_dict(match_data)
 	match_node.rack.positions = _confirmed_rack.positions.duplicate()
@@ -417,12 +570,6 @@ func _copy_state(from_state: MatchState, to_state: MatchState) -> void:
 	to_state.remaining = PackedInt32Array(from_state.remaining)
 	to_state.ball_in_hand = from_state.ball_in_hand
 	to_state.break_next = from_state.break_next
-
-
-func _wire(value: Variant) -> Dictionary:
-	# Prediction runs on post-serialization values, never on live locals.
-	var parsed: Variant = JSON.parse_string(value)
-	return parsed if parsed is Dictionary else {}
 
 
 func _params_from_dict(data: Dictionary) -> ShotParams:
@@ -469,7 +616,10 @@ func _judgement_from_dict(data: Dictionary) -> Judgement:
 
 func _place_to_wire(display: Vector3) -> Dictionary:
 	# Core frame: core (x, y, z) = display (x, -z, y); cue z is implied.
-	return {"x": display.x, "y": -display.z}
+	# The + 0.0 folds a signed zero away: the decimal wire prints -0.0 as
+	# "0.0" and the server simulates +0.0, so the prediction must not keep
+	# the sign the gesture math happened to produce.
+	return {"x": display.x + 0.0, "y": -display.z + 0.0}
 
 
 static func _floats(value: Variant) -> Array[float]:
