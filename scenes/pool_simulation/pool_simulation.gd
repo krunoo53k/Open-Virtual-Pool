@@ -127,6 +127,11 @@ static func match_dict(state: MatchState) -> Dictionary:
 ## the loaded extension cannot answer, rather than silently ruling a foul.
 func judge(shot: PoolShot, outcome: ShotOutcome, params: ShotParams,
 		rack: RackState, state: MatchState) -> Judgement:
+	if core == null or not core.has_method("preview_shot_json"):
+		# Same graceful exit as a judge that answers without a ruling: the
+		# caller gets a loud error and an empty Judgement, never a null.
+		push_error("PoolSimulation: the engine judge is unavailable; cannot rule a shot")
+		return Judgement.new()
 	# Go through events_of(), not the raw trace: the tools-only adapter double
 	# overrides it to script an event stream, and gameplay otherwise consumes
 	# exactly those typed events. Map ball numbers back to rack indices for the
