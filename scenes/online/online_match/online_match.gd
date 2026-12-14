@@ -418,7 +418,6 @@ func _reconcile_at_game_over() -> void:
 	# and the natural drain are left completely alone - replaying them is
 	# how the last shots reconcile, and the orchestrator settles before it
 	# asserts.
-	var flushed := false
 	for seq: int in _in_flight.keys():
 		var commit: Dictionary = _active_commit \
 			if int(_active_commit.get("seq", -1)) == seq else {}
@@ -427,19 +426,21 @@ func _reconcile_at_game_over() -> void:
 				if int(queued.get("seq", -1)) == seq:
 					commit = queued
 					break
-		if not commit.is_empty():
+		if commit.is_empty():
+			continue
+		if int(_active_commit.get("seq", -1)) == seq:
+			# GameOver stops the replay before Judging, so the normal
+			# _apply_authoritative path never runs for this shot. Apply it
+			# here: it counts the hash once, erases the in-flight record,
+			# folds the final rack/match snapshot and clears playback state.
+			# Clearing the commit without folding it left the GameOver view
+			# showing the pre-shot table.
+			_apply_authoritative(commit)
+		else:
 			_count_reconciliation(
 				String(_in_flight[seq]["hash"])
 				== String(commit.get("state_hash", "")))
 			_in_flight.erase(seq)
-			if int(_active_commit.get("seq", -1)) == seq:
-				# Cleared so the shot's own playback ending later cannot
-				# count it a second time through the opponent branch.
-				_active_commit = {}
-				flushed = true
-	if flushed and _commits.size() == 0:
-		_playing = false
-		_judging_pending = false
 	# The active commit's playback was cut short by GameOver before its
 	# Judging step could fold the snapshot. An opponent replay's hash check
 	# already ran when playback started (shot_resolved fires at Striking), so
