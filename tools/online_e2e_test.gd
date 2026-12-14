@@ -143,6 +143,12 @@ func _driver(index: int):
 func _process(_delta: float) -> void:
 	if _done:
 		return
+	if _server_pid > 0 and not OS.is_process_running(_server_pid):
+		# Without this, a server that failed at startup surfaces only as two
+		# 30 s connect timeouts with no indication of the real cause.
+		_fail("server process exited during the run")
+		_finish()
+		return
 	if _settle > 0:
 		_settle -= 1
 		if _settle == 0:
@@ -217,6 +223,12 @@ func _kill_server() -> void:
 		_server_pid = -1
 
 
+func _exit_tree() -> void:
+	# A crash, an external kill or a cancelled CI job must not leave the
+	# spawned server listening on loopback after the harness is gone.
+	_kill_server()
+
+
 # --------------------------------------------------------------- assertions
 
 func _assert_match() -> void:
@@ -261,14 +273,17 @@ func _assert_match() -> void:
 	_check(not hash_a.is_empty() and hash_a == hash_b,
 		"final state hashes are equal (%s)" % hash_a)
 
-	# 5. The only ERROR on the wire is the injected rejection, and it rolled
-	# back cleanly (the match continued past it to a rules verdict).
+	# 5. No unexpected errors on either seat - and the deliberate rejection
+	# must actually have been answered by the server, not merely sent.
 	var unexpected_a := _unexpected_errors(a)
 	var unexpected_b := _unexpected_errors(b)
 	_check(unexpected_a.is_empty(), "seat 0 saw no unexpected errors: %s"
 		% str(unexpected_a))
 	_check(unexpected_b.is_empty(), "seat 1 saw no unexpected errors: %s"
 		% str(unexpected_b))
+	if b._invalid_sent:
+		_check(b.invalid_error_seen,
+			"seat 1 received the injected invalid_params rejection")
 	# Seat 1 must actually play - but an early 8-ball verdict (a loose break
 	# or an early scratch on the 8) can end the match after a single seat-1
 	# stroke, which is a legitimate rules outcome, not a stall.
@@ -278,16 +293,10 @@ func _assert_match() -> void:
 		% [winner_a, reason_a, a.commits_seen, elapsed])
 
 
-## Every error except the single injected invalid_params rejection.
+## The driver filters out the one injected rejection when it arrives, so
+## anything left here is unexpected.
 func _unexpected_errors(driver) -> Array:
-	var out: Array = []
-	for entry in driver.errors:
-		var is_injected: bool = int(entry.get("seq", -1)) >= 0 \
-			and str(entry.get("code", "")) == "invalid_params" \
-			and driver._invalid_sent
-		if not is_injected:
-			out.append(entry)
-	return out
+	return driver.errors.duplicate()
 
 
 func _check(ok: bool, note: String) -> void:
