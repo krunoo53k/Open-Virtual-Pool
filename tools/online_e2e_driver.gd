@@ -115,6 +115,11 @@ func request_join(room_id: String) -> void:
 		session.send_room_join(_pending_join)
 
 
+## Set only when the server actually answers the injected SHOT with an
+## invalid_params ERROR; the orchestrator asserts on it so a server that
+## wrongly accepts the illegal speed cannot pass the run.
+var invalid_error_seen := false
+
 ## One injected rejection mid-match: a raw SHOT with an illegal speed on the
 ## seq OnlineMatch would use next. The server must answer ERROR
 ## invalid_params; the driver then shoots legally on the following tick.
@@ -203,7 +208,10 @@ func _on_room_list(rooms: Array) -> void:
 			if int(room.get("players", 0)) >= 2:
 				session.send_ready(true)
 				_ready_sent = true
-				_ready_ms = Time.get_ticks_msec()
+				# _tick_ready accumulates delta, so this must be a relative
+				# zero - an absolute uptime here would trip the 45 s watchdog
+				# immediately on a slow start.
+				_ready_ms = 0
 				return
 
 
@@ -376,6 +384,15 @@ func _on_disconnected() -> void:
 
 
 func _on_error(code: String, message: String, seq: int) -> void:
+	if _inject_invalid and not invalid_error_seen and seq >= 0 \
+			and seq == _invalid_seq and code == "invalid_params":
+		# The one deliberate rejection. Record that it really arrived and
+		# keep it out of the unexpected-error list; every later error of
+		# this kind is genuine and must be reported.
+		invalid_error_seen = true
+		_invalid_awaiting = false
+		error_seen.emit(code, message, seq)
+		return
 	errors.append({"code": code, "message": message, "seq": seq})
 	if seq == _invalid_seq:
 		# The injected rejection landed: the legal retry may go now.

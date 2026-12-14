@@ -27,10 +27,12 @@ if [ -z "${OVPS_SERVER_BIN:-}" ]; then
 	BIN="$SERVER_REPO/target/release/open-virtual-pool-server"
 	if [ ! -x "$BIN" ]; then
 		echo "building server release in $SERVER_REPO ..."
-		(cd "$SERVER_REPO" && cargo build --release)
-	elif [ -n "$(find "$SERVER_REPO/src" "$SERVER_REPO/Cargo.toml" -newer "$BIN" 2>/dev/null | head -1)" ]; then
+		(cd "$SERVER_REPO" && cargo build --release --locked)
+	elif [ -n "$(find "$SERVER_REPO/src" "$SERVER_REPO/Cargo.toml" \
+			"$SERVER_REPO/Cargo.lock" "$SERVER_REPO/build.rs" \
+			"$SERVER_REPO/.cargo" -newer "$BIN" 2>/dev/null | head -1)" ]; then
 		echo "server sources are newer than $BIN; rebuilding ..."
-		(cd "$SERVER_REPO" && cargo build --release)
+		(cd "$SERVER_REPO" && cargo build --release --locked)
 	fi
 	OVPS_SERVER_BIN="$BIN"
 fi

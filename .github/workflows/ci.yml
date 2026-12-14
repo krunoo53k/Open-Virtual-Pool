@@ -15,6 +15,9 @@ env:
   SERVER_REF: 73b0a64a2e8c99319c65ba57203461fc7ceda9eb
   GODOT_VERSION: 4.7.2-stable
   GODOT: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64
+  # Secrets are unavailable to fork PRs; gate the cross-repo steps on the
+  # token being present instead of failing with a confusing checkout 404.
+  HAVE_SERVER_TOKEN: ${{ secrets.SERVER_REPO_TOKEN != '' }}
 
 jobs:
   conventional-commits:
@@ -195,6 +198,7 @@ jobs:
       # read another repo, so this checkout uses a fine-grained PAT stored as
       # the SERVER_REPO_TOKEN secret (Contents: read on the server repo only).
       - name: Checkout online server (pinned)
+        if: env.HAVE_SERVER_TOKEN == 'true'
         uses: actions/checkout@v4
         with:
           repository: krunoo53k/Open-Virtual-Pool-Server
@@ -204,14 +208,21 @@ jobs:
           persist-credentials: false
 
       - name: Build online server (release)
+        if: env.HAVE_SERVER_TOKEN == 'true'
         working-directory: server
-        run: cargo build --release
+        run: cargo build --release --locked
 
       - name: Cross-repo end-to-end acceptance run
+        if: env.HAVE_SERVER_TOKEN == 'true'
         run: |
           set -euxo pipefail
           OVPS_SERVER_BIN="$PWD/server/target/release/open-virtual-pool-server" \
             "$GODOT" --headless --path . res://tools/online_e2e_test.tscn
+
+      - name: Skip cross-repo end-to-end run (no server token)
+        if: env.HAVE_SERVER_TOKEN != 'true'
+        run: |
+          echo "::notice::Skipping the cross-repo run: SERVER_REPO_TOKEN is unavailable (fork PR or secret not configured)."
 
       # Known-failing at baseline on this machine, pending input-harness
       # triage. This is the ONLY continue-on-error step in the workflow:
