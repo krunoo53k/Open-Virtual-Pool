@@ -84,7 +84,8 @@ static func _numbers(values: Variant, label: String) -> String:
 ## Resolve one rack axis: base64 f64 (protocol 1.1) wins, the legacy plain
 ## array is still accepted. Returns {"ok", "error", "values"} with `values`
 ## the array every downstream shape check runs over.
-static func _axis(d: Dictionary, b64_key: String, plain_key: String) -> Dictionary:
+static func _axis(d: Dictionary, b64_key: String, plain_key: String,
+		optional: bool = false) -> Dictionary:
 	var b64: Variant = d.get(b64_key, null)
 	if b64 != null:
 		if typeof(b64) != TYPE_STRING:
@@ -101,6 +102,10 @@ static func _axis(d: Dictionary, b64_key: String, plain_key: String) -> Dictiona
 		return {"ok": true, "error": "", "values": values}
 	var plain: Variant = d.get(plain_key, null)
 	if plain == null:
+		# Rotations were optional in the legacy plain-array form; keep that
+		# behavior when neither wire shape is present.
+		if optional:
+			return {"ok": true, "error": "", "values": []}
 		return {"ok": false,
 			"error": "rack is missing " + plain_key + " (or " + b64_key + ")",
 			"values": []}
@@ -118,7 +123,7 @@ static func validate_rack(d: Variant, layout_or_null) -> Dictionary:
 	var pos_axis := _axis(d, "positions_b64", "positions")
 	if not pos_axis["ok"]:
 		return _bad(str(pos_axis["error"]))
-	var rot_axis := _axis(d, "rotations_b64", "rotations")
+	var rot_axis := _axis(d, "rotations_b64", "rotations", true)
 	if not rot_axis["ok"]:
 		return _bad(str(rot_axis["error"]))
 	var positions: Variant = pos_axis["values"]
@@ -299,6 +304,14 @@ static func validate_commit(d: Variant) -> Dictionary:
 			result["error"] = "commit place is present but is not {x, y} finite numbers"
 			return result
 		decoded_place = place
+	# A b64 place bypasses the finiteness check on the plain form, and a
+	# finite but absurd coordinate can move the cue off the table when the
+	# replay respots it. Bound both wire shapes like the rack axes.
+	for key: String in ["x", "y"]:
+		var value: float = float(decoded_place.get(key, 0.0))
+		if is_nan(value) or is_inf(value) or abs(value) > MAX_ABS_COORD:
+			result["error"] = "commit place is out of range: " + key
+			return result
 	if str(d.get("hash", "")).is_empty():
 		result["error"] = "commit hash is empty"
 		return result

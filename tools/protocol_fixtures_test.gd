@@ -139,6 +139,25 @@ func _b64_checks() -> void:
 	# Well-formed base64 of the wrong length must decode to empty, never crash.
 	if not ProtocolCodec.params_from_b64("AAAA").is_empty():
 		_fail("wrong-length params blob must decode to empty")
+	# Trailing bytes must not be silently dropped: a 49-byte blob has six
+	# whole doubles plus one stray byte and is malformed, like on the server.
+	var raw49: PackedByteArray = Marshalls.base64_to_raw(
+		ProtocolCodec.params_to_b64(params))
+	raw49.append(0)
+	if not ProtocolCodec.params_from_b64(Marshalls.raw_to_base64(raw49)).is_empty():
+		_fail("params blob with trailing bytes was accepted")
+	if not ProtocolCodec.decode_f64_array(Marshalls.raw_to_base64(raw49)).is_empty():
+		_fail("f64 array with trailing bytes was accepted")
+	# called_pocket is narrowed from f64 to int: reject non-finite and
+	# fractional values on the raw f64, not after the lossy cast.
+	var bad_called: Array[float] = [8.0, 90.0, 0.0, 0.0, 0.0, NAN]
+	if not ProtocolCodec.params_from_b64(
+			ProtocolCodec.encode_f64_array(bad_called)).is_empty():
+		_fail("non-finite called_pocket was accepted")
+	bad_called[5] = 2.5
+	if not ProtocolCodec.params_from_b64(
+			ProtocolCodec.encode_f64_array(bad_called)).is_empty():
+		_fail("fractional called_pocket was accepted")
 	var place := ProtocolCodec.place_from_b64(
 		ProtocolCodec.place_to_b64(HOSTILE, 0.5625))
 	if place.size() != 2 or float(place["x"]) != HOSTILE \

@@ -131,6 +131,22 @@ func _ready() -> void:
 	var nan_ok := SnapshotValidator.validate_commit(nan_commit)
 	if nan_ok["ok"]:
 		_fail("a commit with a NaN in params_b64 was accepted")
+	var pocket_commit := b64_commit.duplicate(true)
+	pocket_commit["params_b64"] = ProtocolCodec.encode_f64_array(
+		[8.0, 90.0, 0.0, 0.0, 0.0, NAN])
+	if SnapshotValidator.validate_commit(pocket_commit)["ok"]:
+		_fail("a commit with a non-finite called_pocket was accepted")
+	var far_commit := b64_commit.duplicate(true)
+	far_commit["place_b64"] = ProtocolCodec.place_to_b64(1.0e9, 1.0e9)
+	if SnapshotValidator.validate_commit(far_commit)["ok"]:
+		_fail("a commit with an out-of-range place was accepted")
+	# Legacy plain racks never carried rotations; an absent axis is still
+	# valid input even though protocol 1.1 always sends rotations_b64.
+	var legacy_ok := SnapshotValidator.validate_rack(
+		{"positions": [0.25, 0.5625, RADIUS], "numbers": [0]}, layout)
+	if not legacy_ok["ok"]:
+		_fail("a legacy rack without rotations was rejected: "
+			+ str(legacy_ok["error"]))
 	if _fails.is_empty():
 		print("SNAPSHOT VALIDATION OK: malformed frames rejected before the core")
 	else:
