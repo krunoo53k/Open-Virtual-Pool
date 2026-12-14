@@ -19,6 +19,10 @@ signal cue_ball_placed(position: Vector3)
 
 @export var cue_view: bool = false  # set by the composer when the eye changes
 
+## A break foul confines the cue behind the head spot until a legal break.
+## MatchFlow copies MatchState.break_next here on entry to BallInHand.
+var break_next := false
+
 var _active := false
 var _last_spot := Vector3.ZERO
 var _last_legal_spot := Vector3.ZERO
@@ -66,7 +70,8 @@ func place_at(position: Vector3) -> bool:
 	if not _active or layout == null:
 		return false
 	_last_spot = Vector3(position.x, layout.ball_radius, position.z)
-	_last_legal = CuePlacement.is_legal(_last_spot, layout, rack, tolerance)
+	_last_legal = CuePlacement.is_legal(_last_spot, layout, rack, tolerance,
+			break_next)
 	_show_marker()
 	if not _last_legal:
 		return false
@@ -127,7 +132,8 @@ func _track_pointer(screen: Vector2) -> void:
 func _accept(spot: Vector3) -> void:
 	var previous := _last_legal_spot
 	_last_spot = spot
-	_last_legal = CuePlacement.is_legal(spot, layout, rack, tolerance)
+	_last_legal = CuePlacement.is_legal(spot, layout, rack, tolerance,
+			break_next)
 	if _last_legal:
 		_last_legal_spot = spot
 	_show_marker()
