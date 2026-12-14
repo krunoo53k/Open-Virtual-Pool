@@ -38,6 +38,11 @@ const MAX_FRAME_BYTES := 64 * 1024
 
 var token := ""
 var rtt_ms := -1
+## The most recent validated ROOM_STATE. The opening snapshot can land
+## between the lobby's match-start handoff and the match scene's _ready;
+## keeping it lets a late subscriber catch up instead of waiting for a push
+## that will never come.
+var last_room_state: Dictionary = {}
 var peer_name := ""
 var room_id := ""
 var seat := -1
@@ -225,7 +230,9 @@ func _on_data(text: String) -> void:
 		"ROOM_LIST":
 			room_list.emit(Array(data.get("rooms", [])))
 		"ROOM_STATE":
-			_emit_snapshot("room_state", room_state, data)
+			var checked := _emit_snapshot("room_state", room_state, data)
+			if not checked.is_empty():
+				last_room_state = checked
 		"STATE":
 			_emit_snapshot("state_received", state_received, data)
 		"COMMIT":
@@ -286,10 +293,11 @@ func _checked_snapshot(label: String, data: Dictionary) -> Dictionary:
 	return out
 
 
-func _emit_snapshot(label: String, target: Signal, data: Dictionary) -> void:
+func _emit_snapshot(label: String, target: Signal, data: Dictionary) -> Dictionary:
 	var checked := _checked_snapshot(label, data)
 	if not checked.is_empty():
 		target.emit(checked)
+	return checked
 
 
 func _on_commit(data: Dictionary) -> void:

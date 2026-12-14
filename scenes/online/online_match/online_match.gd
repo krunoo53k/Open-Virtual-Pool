@@ -69,6 +69,9 @@ var _reconciled := true
 var reconciled_shots := 0
 var snapped_shots := 0
 var _error_message := ""
+## The text last shown on the status label, so the opening "waiting" message
+## can be retired once the authoritative snapshot lands.
+var _status_text := ""
 
 
 func _ready() -> void:
@@ -110,6 +113,14 @@ func _ready() -> void:
 		session.place_preview_received.connect(_on_place_preview)
 		session.disconnected.connect(_on_disconnected)
 	_set_status("waiting for ROOM_STATE")
+	# The opening ROOM_STATE can land before this scene exists (the lobby
+	# switches on MATCH_START and the snapshot follows immediately). The
+	# session keeps the last validated one; catch up from it now so the shot
+	# gate is not stuck until the next commit.
+	if session != null:
+		var cached: Variant = session.get("last_room_state")
+		if typeof(cached) == TYPE_DICTIONARY and not (cached as Dictionary).is_empty():
+			_on_room_state(cached as Dictionary)
 
 
 func get_local_player() -> int:
@@ -556,6 +567,10 @@ func _apply_snapshot(match_data: Dictionary, rack_data: Dictionary, seq: int) ->
 	_last_rack_wire = rack_data.duplicate(true)
 	_confirmed_seq = seq
 	_synced = true
+	# The match is live now: retire the opening waiting message. Later
+	# statuses (rejections, disconnects) stay until replaced.
+	if _status_text.begins_with("waiting"):
+		_set_status("in match")
 	_confirmed_rack = _rack_from_dict(rack_data)
 	_confirmed_state = _match_from_dict(match_data)
 	match_node.rack.positions = _confirmed_rack.positions.duplicate()
@@ -639,22 +654,23 @@ static func _ints(value: Variant) -> PackedInt32Array:
 
 func _set_status(text: String) -> void:
 	_error_message = text if text.begins_with("rejected") else _error_message
-	var label := get_node_or_null("OnlineStatus/Status")
+	_status_text = text
+	var label := get_node_or_null("OnlineStatus/Panel/List/Status")
 	if label != null:
 		label.text = text
 
 
 func _refresh_status() -> void:
-	var peer := get_node_or_null("OnlineStatus/Peer")
+	var peer := get_node_or_null("OnlineStatus/Panel/List/Peer")
 	if peer != null:
 		peer.text = "peer: " + (peer_name if peer_name != "" else "seat " + str((seat + 1) % 2 + 1))
-	var rtt := get_node_or_null("OnlineStatus/Rtt")
+	var rtt := get_node_or_null("OnlineStatus/Panel/List/Rtt")
 	if rtt != null and session != null:
 		rtt.text = "RTT: " + str(int(session.get("rtt_ms"))) + " ms"
-	var clock := get_node_or_null("OnlineStatus/Clock")
+	var clock := get_node_or_null("OnlineStatus/Panel/List/Clock")
 	if clock != null:
 		clock.text = "time: " + str(int(maxf(0.0, _remaining_time))) + " s"
-	var reconcile := get_node_or_null("OnlineStatus/Reconcile")
+	var reconcile := get_node_or_null("OnlineStatus/Panel/List/Reconcile")
 	if reconcile != null:
 		reconcile.text = ("hash: agreed" if _reconciled else "hash: snapped") + (
 			" | " + _error_message if _error_message != "" else "")

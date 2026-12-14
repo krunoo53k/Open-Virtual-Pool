@@ -13,10 +13,13 @@ const TITLE_SCENE := "res://scenes/main_menu/main_menu.tscn"
 @onready var _connect: Button = $Panel/Margin/VBox/ConnectButton
 @onready var _disconnect: Button = $Panel/Margin/VBox/DisconnectButton
 @onready var _rooms: ItemList = $Panel/Margin/VBox/RoomList
+@onready var _ready_button: Button = $Panel/Margin/VBox/RoomActions/ReadyButton
 @onready var _status: Label = $Panel/Margin/VBox/Status
 
 var _session: NetworkSession
 var _room_ids: Array[String] = []
+var _my_room_id := ""
+var _is_ready := false
 
 
 func _ready() -> void:
@@ -29,6 +32,7 @@ func _ready() -> void:
 	_session.connected_to_server.connect(_on_connected)
 	_session.welcome.connect(_on_welcome)
 	_session.room_list.connect(_on_room_list)
+	_session.room_joined.connect(_on_room_joined)
 	_session.room_state.connect(_on_room_state)
 	_session.match_start_received.connect(_on_match_start)
 	_session.error_received.connect(_on_error)
@@ -38,6 +42,7 @@ func _ready() -> void:
 	$Panel/Margin/VBox/DisconnectButton.pressed.connect(_on_disconnect_pressed)
 	$Panel/Margin/VBox/RoomActions/CreateRoomButton.pressed.connect(_on_create_pressed)
 	$Panel/Margin/VBox/RoomActions/JoinSelectedButton.pressed.connect(_on_join_pressed)
+	_ready_button.pressed.connect(_on_ready_pressed)
 	$Panel/Margin/VBox/BackButton.pressed.connect(_on_back_pressed)
 	_disconnect.disabled = true
 	_status.text = "Enter a server URL and name, then Connect."
@@ -60,6 +65,7 @@ func _on_disconnect_pressed() -> void:
 
 func _on_connected() -> void:
 	_disconnect.disabled = false
+	_reset_ready()
 	_status.text = "Connected. Create a room or join one below."
 
 
@@ -70,14 +76,20 @@ func _on_welcome(_token: String) -> void:
 func _on_room_list(rooms: Array) -> void:
 	_rooms.clear()
 	_room_ids.clear()
+	var full := false
 	for room in rooms:
 		var label := str(room)
 		var id := str(room)
 		if typeof(room) == TYPE_DICTIONARY:
 			label = str(room.get("name", room.get("id", "")))
 			id = str(room.get("id", label))
+			if not _my_room_id.is_empty() and id == _my_room_id \
+					and int(room.get("players", 0)) >= 2:
+				full = true
 		_rooms.add_item(label)
 		_room_ids.append(id)
+	if full:
+		_ready_button.disabled = false
 
 
 func _on_create_pressed() -> void:
@@ -89,7 +101,11 @@ func _on_create_pressed() -> void:
 
 
 func _on_join_pressed() -> void:
-	var selected: int = _rooms.get_selected(0)
+	var selected_items := _rooms.get_selected_items()
+	if selected_items.is_empty():
+		_status.text = "Select a room first."
+		return
+	var selected := int(selected_items[0])
 	if selected < 0 or selected >= _room_ids.size():
 		_status.text = "Select a room first."
 		return
@@ -105,6 +121,30 @@ func _on_room_state(state: Dictionary) -> void:
 	]
 
 
+func _on_room_joined(data: Dictionary) -> void:
+	_my_room_id = str(data.get("room", _session.room_id))
+	# The joiner binds the second seat, so the room is full the moment it
+	# hears ROOM_JOINED. The creator hears it while alone and waits for the
+	# ROOM_LIST that the server broadcasts when the seat is bound.
+	if int(_session.seat) == 1:
+		_ready_button.disabled = false
+
+
+func _on_ready_pressed() -> void:
+	_is_ready = not _is_ready
+	_session.send_ready(_is_ready)
+	_ready_button.text = "Not Ready" if _is_ready else "Ready"
+	_status.text = "Ready sent. Waiting for the other player." if _is_ready \
+		else "Ready withdrawn."
+
+
+func _reset_ready() -> void:
+	_is_ready = false
+	_my_room_id = ""
+	_ready_button.text = "Ready"
+	_ready_button.disabled = true
+
+
 func _on_match_start(data: Dictionary) -> void:
 	var seat_index := int(data.get("seat", _session.seat))
 	if seat_index != 0 and seat_index != 1:
@@ -116,7 +156,8 @@ func _on_match_start(data: Dictionary) -> void:
 		_status.text = "Match starting, but " + ONLINE_MATCH_SCENE + " is not available yet."
 		return
 	# The session is reparented to the root so the scene change does not free it.
-	get_tree().root.add_child(_session)
+	# It is a child of this lobby, so detach it before the scene tears down.
+	_session.reparent(get_tree().root)
 	_status.text = "Starting online match as player %d ..." % (seat_index + 1)
 	get_tree().change_scene_to_file(ONLINE_MATCH_SCENE)
 
@@ -136,6 +177,7 @@ func _on_game_over(data: Dictionary) -> void:
 
 func _on_disconnected() -> void:
 	_disconnect.disabled = true
+	_reset_ready()
 	_status.text = "Disconnected from the server."
 
 

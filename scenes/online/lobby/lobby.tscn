@@ -90,6 +90,10 @@ text = "Create Room"
 [node name="JoinSelectedButton" type="Button" parent="Panel/Margin/VBox/RoomActions"]
 text = "Join Selected"
 
+[node name="ReadyButton" type="Button" parent="Panel/Margin/VBox/RoomActions"]
+text = "Ready"
+disabled = true
+
 [node name="Status" type="Label" parent="Panel/Margin/VBox"]
 theme_type_variation = &"Status"
 text = "Enter a server URL and name, then Connect."
