@@ -103,6 +103,11 @@ static func decode_f64_array(text: String) -> Array[float]:
 	if text.is_empty():
 		return []  # Both sides spell an empty array as the empty string.
 	var raw := Marshalls.base64_to_raw(text)
+	# A whole number of doubles only: the server rejects a blob whose byte
+	# length is not a multiple of 8, and so must we. Integer division would
+	# otherwise silently drop 1-7 trailing bytes and accept a corrupt frame.
+	if raw.size() == 0 or raw.size() % 8 != 0:
+		return []
 	var out: Array[float] = []
 	for i in range(raw.size() / 8):
 		out.append(raw.decode_double(i * 8))
@@ -151,13 +156,23 @@ static func params_from_b64(text: String) -> Dictionary:
 	var v := decode_f64_array(text)
 	if v.size() != 6:
 		return {}
+	# Validate as f64 BEFORE narrowing called_pocket to an int. int(NaN),
+	# int(INF) and int(1e300) are all INT64_MIN in Godot, and a fraction
+	# would be silently truncated; the server rejects all three on input.
+	# Returning an empty dict marks the frame malformed for the validator.
+	for value: float in v:
+		if is_nan(value) or is_inf(value):
+			return {}
+	var called: float = float(v[5])
+	if called != floor(called) or abs(called) > 2147483647.0:
+		return {}
 	return {
 		"speed": v[0],
 		"level_aim_deg": v[1],
 		"elevation_deg": v[2],
 		"contact_x": v[3],
 		"contact_y": v[4],
-		"called_pocket": int(v[5]),
+		"called_pocket": int(called),
 	}
 
 
