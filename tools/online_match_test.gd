@@ -96,6 +96,46 @@ func _ready() -> void:
 		_check(aim_value < 90.0 and aim_value >= 12.0,
 			"held aim interpolates toward the target once playback ends")
 	_check(fake.has_type("LEAVE") == false, "no leave was sent during the match")
+
+	# A game-ending local shot: COMMIT lands while the replay is still
+	# Rolling, then GAME_OVER cuts playback before Judging. The composer
+	# must fold that COMMIT's authoritative snapshot anyway, or the final
+	# view keeps the pre-shot rack.
+	game.get_node("ShotPlayback").time_scale = 1.0
+	var final_rack := rack_wire.duplicate(true)
+	final_rack["positions"][0] = float(final_rack["positions"][0]) + 0.5
+	var pre_seq: int = int(online._confirmed_seq)
+	fake.room_state.emit({"seq": pre_seq + 1, "match": match_wire,
+		"rack": rack_wire, "remaining_time": 20.0})
+	await _frames(2)
+	var final_params := ShotParams.new()
+	final_params.speed = 4.0
+	final_params.level_aim_deg = 90.0
+	game.get_node("Shooter1").shot_committed.emit(final_params)
+	_check(game.get_phase() == "Rolling", "the final stroke is replaying")
+	var predicted_hash := ""
+	if online._in_flight.has(pre_seq + 1):
+		predicted_hash = String(online._in_flight[pre_seq + 1]["hash"])
+	var snapped_before: int = int(online.snapped_shots)
+	var final_wire := {
+		"seq": pre_seq + 1, "params": PoolSimulation.params_dict(final_params),
+		"hash": "finalhash", "state_hash": predicted_hash,
+		"judgement": {"foul_reason": "", "next_player": 1, "ball_in_hand": false,
+			"re_rack": false, "solids_player": 0, "game_over": true, "winner": 1},
+		"match": match_wire, "rack": final_rack, "remaining_time": 18.0,
+	}
+	fake.commit.emit(final_wire)
+	_check(not online._active_commit.is_empty(),
+		"the final COMMIT is held for the replay to fold")
+	fake.game_over.emit({"winner": 1, "reason": "rules"})
+	await _frames(2)
+	_check(online._confirmed_seq == pre_seq + 1,
+		"GAME_OVER advances the confirmed seq")
+	_check(_flat_equal(game.rack.positions, final_rack["positions"]),
+		"GAME_OVER applies the final COMMIT rack")
+	_check(int(online.snapped_shots) == snapped_before,
+		"the final shot reconciled without a snap")
+
 	online.leave_match()
 	_check(fake.has_type("LEAVE"), "leaving the match is a forfeit")
 	print("online match: ", _fails, " failed assertions")
