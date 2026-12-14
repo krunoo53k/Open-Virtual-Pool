@@ -35,6 +35,17 @@ func _run() -> void:
 	_check($Match/Shooter1.is_processing_unhandled_input(), "shooters stay live so the player can aim with the cue in hand")
 	_check(game.rack.numbers[0] == 0, "cue survives the scratch at index 0")
 
+	# After a break foul the cue stays behind the head spot. The bound was
+	# added to CuePlacement but must be enforced by the input itself, not
+	# only by the server rejecting the resulting SHOT.
+	input.break_next = true
+	var head := RackModel.head_spot(layout)
+	var uptable := Vector3(head.x + 0.2, layout.ball_radius, head.z)
+	_check(not CuePlacement.is_legal(uptable, layout, game.rack,
+			CuePlacement.DEFAULT_TOLERANCE, true), "helper rejects an up-table spot")
+	_check(not input.place_at(uptable), "input rejects an up-table spot while break_next")
+	input.break_next = false
+
 	# RackState keeps flat core-frame triples; compare in Godot's frame.
 	var before := RackState.display_from_flat(game.rack.positions)
 	var ball := $Match/BallRack.get_child(0) as Ball

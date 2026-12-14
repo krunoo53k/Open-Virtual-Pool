@@ -94,7 +94,13 @@ func _on_phase(phase: String, player: int) -> void:
 	for shooter in _shooters:
 		shooter.set_process_unhandled_input(phase == "AwaitingShot" or phase == "BallInHand")
 		if phase == "BallInHand": shooter.rearm_after_the_settle()
-	if ball_in_hand_input != null and phase != "BallInHand": ball_in_hand_input.deactivate()
+	if ball_in_hand_input != null:
+		if phase != "BallInHand":
+			ball_in_hand_input.deactivate()
+		else:
+			# The server enforces this bound on the wire; reject an up-table
+			# cue here too so the player never sends a shot it must retry.
+			ball_in_hand_input.break_next = bool(state.break_next)
 	# The replay only belongs to the roll. Every other phase shows the live
 	# rack: ball-in-hand places against the current layout, never against the
 	# last shot's frozen positions, and game over keeps the settled table.
@@ -181,7 +187,8 @@ func _rack_spot_exact(position: Vector3) -> void:
 # so any other emitter cannot fold an illegal spot into the rack.
 func _cue_spot_is_legal(position: Vector3) -> bool:
 	return ball_in_hand_input != null and CuePlacement.is_legal(position,
-			ball_in_hand_input.layout, rack, ball_in_hand_input.tolerance)
+			ball_in_hand_input.layout, rack, ball_in_hand_input.tolerance,
+			bool(state.break_next))
 
 
 func _on_path_finished(_path) -> void:
