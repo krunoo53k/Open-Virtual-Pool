@@ -191,12 +191,17 @@ jobs:
       # binary, built from the pinned server revision, played by two real
       # client seats to a winner with every shot hash reconciled. Needs the
       # imported project and the engine extension from the steps above.
+      # The server repository is private: the default GITHUB_TOKEN cannot
+      # read another repo, so this checkout uses a fine-grained PAT stored as
+      # the SERVER_REPO_TOKEN secret (Contents: read on the server repo only).
       - name: Checkout online server (pinned)
         uses: actions/checkout@v4
         with:
           repository: krunoo53k/Open-Virtual-Pool-Server
           ref: ${{ env.SERVER_REF }}
           path: server
+          token: ${{ secrets.SERVER_REPO_TOKEN }}
+          persist-credentials: false
 
       - name: Build online server (release)
         working-directory: server
