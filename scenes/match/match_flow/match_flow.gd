@@ -144,7 +144,9 @@ func _on_phase(phase: String, player: int) -> void:
 				flow.go_to("GameOver")
 				match_finished.emit(_winner)
 			elif ruling.ball_in_hand:
-				flow.go_to("BallInHand")
+				# Hand ball-in-hand to the incoming player; the player may have
+				# changed on a foul, so the turn owner must be updated too.
+				flow.activate_to(state.player, "BallInHand")
 			else:
 				flow.activate(state.player)
 		"BallInHand":
