@@ -21,9 +21,16 @@ func _ready() -> void:
 
 
 func activate(player: int) -> void:
+	activate_to(player, "AwaitingShot")
+
+
+## Switch to `player` and enter `phase` (AwaitingShot or BallInHand).
+## Ball-in-hand after a foul belongs to the incoming player, so the player
+## must change even though the phase is not AwaitingShot.
+func activate_to(player: int, phase: String) -> void:
 	_player = player
 	player_activated.emit(player)
-	go_to("AwaitingShot")
+	go_to(phase)
 
 
 func go_to(phase: String) -> void:

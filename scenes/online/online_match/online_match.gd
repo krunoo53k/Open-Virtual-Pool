@@ -102,6 +102,7 @@ func _ready() -> void:
 	flow_node.judgement_pending.connect(_on_judgement_pending)
 	flow_node.shot_resolved.connect(_on_shot_resolved)
 	match_node.get_node("TurnFlow").player_activated.connect(_on_player_activated)
+	match_node.get_node("TurnFlow").phase_entered.connect(_on_phase_gate)
 	match_node.get_node("BallInHandInput").cue_ball_placed.connect(_on_local_place)
 	local_shooter.aim_state_changed.connect(_on_local_aim_changed)
 	if session != null:
@@ -147,7 +148,11 @@ func _process(delta: float) -> void:
 func _on_local_shot(params: ShotParams, player: int) -> void:
 	if player != get_local_player():
 		return
-	if match_node.get_phase() != "AwaitingShot":
+	# A ball-in-hand stroke commits from the BallInHand phase just like a
+	# normal one: the draw key locks the spot and take_shot carries it on
+	# the wire, so gating on AwaitingShot alone would silently drop every
+	# incoming player's first shot after a foul.
+	if match_node.get_phase() not in ["AwaitingShot", "BallInHand"]:
 		return
 	if not _synced:
 		_set_status("waiting for the server before shooting")
@@ -171,6 +176,16 @@ func _on_local_shot(params: ShotParams, player: int) -> void:
 	var place: Dictionary = {}
 	if _confirmed_state.ball_in_hand:
 		place = _pending_place.duplicate(true)
+		if place.is_empty() and match_node.get_phase() == "BallInHand":
+			# A human drag moves the live ghost through cue_placement_preview
+			# and only the scripted place_at() feeds _pending_place, so at
+			# stroke time the locked ghost spot IS the placement the server
+			# must simulate. Read it here the same way MatchFlow locks it on
+			# stroke_started, or the wire would carry the stale confirmed
+			# spot and the placement would be silently dropped.
+			var bih: BallInHandInput = match_node.get_node("BallInHandInput")
+			if bih != null and bih.is_active() and bih.is_last_legal():
+				place = _place_to_wire(bih.get_pending_spot())
 		if place.is_empty():
 			place = _place_to_wire(_confirmed_rack.get_position(
 				_confirmed_rack.numbers.find(0)))
@@ -210,7 +225,8 @@ func _on_local_shot(params: ShotParams, player: int) -> void:
 	_current_seq = seq
 	_playing = true
 	_reconciled = true
-	session.call("send_shot", seq, params_wire, place if not place.is_empty() else null)
+	if session != null:
+		session.call("send_shot", seq, params_wire, place if not place.is_empty() else null)
 	# MatchFlow replays the same post-serialization values: it uses its
 	# `use_serialized_resolve` seam, so the path and hash agree with prediction.
 	match_node.take_shot(_params_from_dict(params_wire))
@@ -249,6 +265,8 @@ func _on_local_place(position: Vector3) -> void:
 
 
 func _on_local_aim_changed() -> void:
+	if session == null:
+		return
 	if _aim_clock < AIM_INTERVAL:
 		return
 	_aim_clock = 0.0
@@ -287,7 +305,7 @@ func _on_room_state(message: Dictionary) -> void:
 	_apply_snapshot(match_data, rack_data, int(message.get("seq", -1)) - 1)
 	_remaining_time = float(message.get("remaining_time", 0.0))
 	_pending_place = {}
-	_activate( _confirmed_state.player)
+	_activate_to_state()
 
 
 func _on_commit(message: Dictionary) -> void:
@@ -384,7 +402,8 @@ func _apply_authoritative(message: Dictionary) -> void:
 		match_node.match_finished.emit(_winner)
 		finished.emit(_winner)
 	elif ruling.ball_in_hand:
-		match_node.get_node("TurnFlow").go_to("BallInHand")
+		# The incoming player owns the ball-in-hand; update the turn owner.
+		match_node.get_node("TurnFlow").activate_to(match_node.state.player, "BallInHand")
 	else:
 		_activate(match_node.state.player)
 	_hold_remote_aim()
@@ -406,7 +425,7 @@ func _on_error(code: String, message: String, seq: int) -> void:
 	_reconciled = true
 	_error_message = code + ": " + message
 	_set_status("rejected " + code + " (seq " + str(seq) + ") - rack restored")
-	_activate(match_node.state.player)
+	_activate_to_state()
 
 
 func _on_game_over(message: Dictionary) -> void:
@@ -546,6 +565,12 @@ func _on_player_activated(_player: int) -> void:
 	_follow_active_view()
 
 
+func _on_phase_gate(_phase: String, _player: int) -> void:
+	# Runs after MatchFlow's phase handler (connected earlier) so our online
+	# gate wins over the hotseat "enable both shooters" default.
+	_enforce_local_turn()
+
+
 func _follow_active_view() -> void:
 	# Match follows the HumanShooter by player number; online, the active
 	# player may be the remote seat, so point the view at the right source.
@@ -553,12 +578,52 @@ func _follow_active_view() -> void:
 	var shooter = match_node.get_node(
 		"Shooter1" if player == 1 else "Shooter2")
 	match_node.get_node("AimView").follow(shooter)
+	_enforce_local_turn()
+
+
+func _enforce_local_turn() -> void:
+	# Online: only the local seat may aim, place the cue, or stroke. MatchFlow
+	# enables both shooters for hotseat; override that here so the remote
+	# player's turn is view-only on this client.
+	if match_node == null:
+		return
+	var local := get_local_player()
+	var active := match_node.get_current_player()
+	var phase := match_node.get_phase()
+	var my_turn := active == local and (phase == "AwaitingShot" or phase == "BallInHand")
+	var local_shooter = match_node.get_node("Shooter1" if seat == 0 else "Shooter2")
+	var remote_shooter = match_node.get_node("Shooter2" if seat == 0 else "Shooter1")
+	if remote_shooter != null:
+		remote_shooter.set_process_unhandled_input(false)
+	if local_shooter != null:
+		local_shooter.set_process_unhandled_input(my_turn)
+		if my_turn and phase == "BallInHand":
+			# Keep the human re-armed when we retake control after sync.
+			local_shooter.rearm_after_the_settle()
+	var bih = match_node.get_node_or_null("BallInHandInput")
+	if bih != null:
+		if phase == "BallInHand" and my_turn:
+			if not bih.is_active():
+				bih.activate()
+		else:
+			if bih.is_active():
+				bih.deactivate()
 
 
 # ------------------------------------------------------------------- helpers
 
 func _activate(player: int) -> void:
 	match_node.get_node("TurnFlow").activate(clampi(player, 1, 2))
+	_follow_active_view()
+
+
+func _activate_to_state() -> void:
+	# Restore both the turn owner and the phase the snapshot describes.
+	# Ball-in-hand is a phase, not just a flag: dropping it would strand the
+	# incoming player in AwaitingShot with no legal placement.
+	var player := clampi(match_node.state.player, 1, 2)
+	var phase := "BallInHand" if match_node.state.ball_in_hand else "AwaitingShot"
+	match_node.get_node("TurnFlow").activate_to(player, phase)
 	_follow_active_view()
 
 
