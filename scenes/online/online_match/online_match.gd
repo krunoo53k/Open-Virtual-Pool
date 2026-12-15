@@ -315,6 +315,8 @@ func _on_local_aim_changed() -> void:
 # --------------------------------------------------------------- server push
 
 func _on_room_state(message: Dictionary) -> void:
+	if _match_is_over():
+		return
 	if _playing:
 		# A newer state cannot replace the rack the current shot is replaying
 		# from; the COMMIT for this shot carries the same snapshot.
@@ -334,6 +336,8 @@ func _on_room_state(message: Dictionary) -> void:
 
 
 func _on_commit(message: Dictionary) -> void:
+	if _match_is_over():
+		return
 	var seq := int(message.get("seq", -1))
 	if seq <= _confirmed_seq and not _in_flight.has(seq):
 		return  # stale or duplicate after a resync
@@ -436,6 +440,13 @@ func _apply_authoritative(message: Dictionary) -> void:
 
 
 func _on_error(code: String, message: String, seq: int) -> void:
+	if _match_is_over():
+		# A stroke sent after the deadline is rejected with wrong_phase even
+		# though the server has already forfeited the match. Rolling that
+		# late ERROR back would restore the pre-forfeit rack and phase,
+		# re-arming the loser's ball-in-hand and replacing the game-over
+		# status with a rejection they can keep retrying forever.
+		return
 	# ERROR rollback: no animated ball survives a rejected shot, and the last
 	# confirmed rack and match are restored verbatim.
 	match_node.get_node("ShotPlayback").cancel()
@@ -459,6 +470,13 @@ func _on_game_over(message: Dictionary) -> void:
 	# the pending final-state hashes here instead of leaving them open.
 	_reconcile_at_game_over()
 	_winner = int(message.get("winner", 0))
+	# A forfeit has no local ruling to announce, so publish one for the same
+	# result banner the rules-based game-over path uses: winner text and a
+	# Back to menu button.
+	var ruling := Judgement.new()
+	ruling.game_over = true
+	ruling.winner = _winner
+	match_node.get_node("MatchFlow").judgement_made.emit(ruling)
 	match_node.get_node("TurnFlow").go_to("GameOver")
 	match_node.match_finished.emit(_winner)
 	finished.emit(_winner)
@@ -636,6 +654,13 @@ func _enforce_local_turn() -> void:
 
 
 # ------------------------------------------------------------------- helpers
+
+## An authoritative GAME_OVER ends the match. Anything arriving afterwards - a
+## late ERROR from a post-deadline stroke, a straggler COMMIT or ROOM_STATE -
+## must not move the rack, phase or status again.
+func _match_is_over() -> bool:
+	return _winner != 0 or (match_node != null and match_node.get_phase() == "GameOver")
+
 
 func _activate(player: int) -> void:
 	match_node.get_node("TurnFlow").activate(clampi(player, 1, 2))
