@@ -30,3 +30,17 @@ static func register_defaults() -> void:
 		key.physical_keycode = DEFAULTS[action]
 		# lint-ignore: use-input-map (this is the one binding table)
 		InputMap.action_add_event(action, key)
+	# Test aid: let xdotool drive a stroke with a held mouse button when
+	# cursor capture is disabled (xdotool key events are unreliable under
+	# XWayland/KWin for Godot windows). Only active when OVP_NO_CAPTURE=1.
+	if OS.get_environment("OVP_NO_CAPTURE") == "1" and InputMap.has_action("cue_draw"):
+		for button in [MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_LEFT]:
+			var exists := false
+			for e in InputMap.action_get_events("cue_draw"):
+				if e is InputEventMouseButton and (e as InputEventMouseButton).button_index == button:
+					exists = true
+					break
+			if not exists:
+				var mb := InputEventMouseButton.new()
+				mb.button_index = button
+				InputMap.action_add_event("cue_draw", mb)

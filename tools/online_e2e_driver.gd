@@ -284,6 +284,10 @@ func _tick_playing(delta: float) -> void:
 		# COMMIT: not our clock to run.
 		_turn_ms = 0.0
 		return
+	if game.get_current_player() != my_player:
+		# Not this seat's turn (e.g. ball-in-hand belongs to the opponent).
+		_turn_ms = 0.0
+		return
 	_turn_ms += delta * 1000.0
 	if _turn_ms > TURN_TIMEOUT_MS:
 		_fail("turn stalled in phase " + phase + " for over "
@@ -301,8 +305,10 @@ func _tick_playing(delta: float) -> void:
 		if not _placed_this_turn:
 			if _try_place(game):
 				_placed_this_turn = true
-		return
-	# AwaitingShot, our turn.
+			else:
+				return
+		# placed (or already placed): fall through to shoot from BallInHand.
+	# AwaitingShot / BallInHand, our turn.
 	if online._playing or not online._synced:
 		return
 	if _shot_seq_in_flight >= 0:

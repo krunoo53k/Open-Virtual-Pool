@@ -29,6 +29,10 @@ func _apply() -> void:
 	# A menu or the result screen needs a visible pointer; every other phase
 	# is play, where the drag must keep coming past the window border.
 	var grabbed := not _ui_open and _phase != "" and _phase != "GameOver"
+	# Test aid: synthetic input (xdotool) cannot drive a captured pointer under
+	# XWayland when the compositor denies the grab. Opt out only when asked.
+	if OS.get_environment("OVP_NO_CAPTURE") == "1":
+		grabbed = false
 	if grabbed == _grabbed:
 		return
 	_grabbed = grabbed
