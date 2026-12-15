@@ -104,6 +104,7 @@ func _ready() -> void:
 	match_node.get_node("TurnFlow").player_activated.connect(_on_player_activated)
 	match_node.get_node("TurnFlow").phase_entered.connect(_on_phase_gate)
 	match_node.get_node("BallInHandInput").cue_ball_placed.connect(_on_local_place)
+	match_node.get_node("BallInHandInput").cue_placement_preview.connect(_on_local_place_preview)
 	local_shooter.aim_state_changed.connect(_on_local_aim_changed)
 	if session != null:
 		session.room_state.connect(_on_room_state)
@@ -180,11 +181,16 @@ func _on_local_shot(params: ShotParams, player: int) -> void:
 			# A human drag moves the live ghost through cue_placement_preview
 			# and only the scripted place_at() feeds _pending_place, so at
 			# stroke time the locked ghost spot IS the placement the server
-			# must simulate. Read it here the same way MatchFlow locks it on
-			# stroke_started, or the wire would carry the stale confirmed
-			# spot and the placement would be silently dropped.
+			# must simulate. The draw key's stroke_started runs MatchFlow's
+			# lock strictly BEFORE shot_committed reaches this sink, and the
+			# lock deactivates the ghost input either way, so is_active() is
+			# already false here; _last_spot/_last_legal survive the
+			# deactivate, and a legal _last_legal is exactly the spot the
+			# stroke locked. An illegal or untouched ghost leaves _last_legal
+			# false and falls through to the confirmed spot, matching the
+			# hotseat lock.
 			var bih: BallInHandInput = match_node.get_node("BallInHandInput")
-			if bih != null and bih.is_active() and bih.is_last_legal():
+			if bih != null and bih.is_last_legal():
 				place = _place_to_wire(bih.get_pending_spot())
 		if place.is_empty():
 			place = _place_to_wire(_confirmed_rack.get_position(
@@ -264,6 +270,18 @@ func _on_local_place(position: Vector3) -> void:
 	_pending_place = _place_to_wire(position)
 
 
+func _on_local_place_preview(position: Vector3) -> void:
+	# The ghost's legal moves stream to the opponent as PLACE_PREVIEW, so the
+	# remote eye sees the placement being held instead of a stale spot; an aim
+	# change never fires during an M-drag, so this is the only live path. The
+	# session coalesces previews (~66 ms) and only the BallInHand phase places.
+	if session == null or match_node == null:
+		return
+	if match_node.get_phase() != "BallInHand":
+		return
+	session.call("send_place_preview", {"place": _place_to_wire(position)})
+
+
 func _on_local_aim_changed() -> void:
 	if session == null:
 		return
@@ -281,10 +299,17 @@ func _on_local_aim_changed() -> void:
 		"speed_m_s": state.speed_m_s,
 	})
 	if match_node.get_phase() == "BallInHand":
-		var cue_index := _confirmed_rack.numbers.find(0)
-		if cue_index >= 0:
+		# The held ghost IS the placement preview; the confirmed spot is only
+		# the fallback before the first legal drag (or after an illegal one).
+		var bih: BallInHandInput = match_node.get_node("BallInHandInput")
+		if bih != null and bih.is_last_legal():
 			session.call("send_place_preview",
-				{"place": _place_to_wire(_confirmed_rack.get_position(cue_index))})
+				{"place": _place_to_wire(bih.get_pending_spot())})
+		else:
+			var cue_index := _confirmed_rack.numbers.find(0)
+			if cue_index >= 0:
+				session.call("send_place_preview",
+					{"place": _place_to_wire(_confirmed_rack.get_position(cue_index))})
 
 
 # --------------------------------------------------------------- server push
