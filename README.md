@@ -258,6 +258,18 @@ across 19 fixtures.
 The ruling preview calls the engine's shared Rust judge. HELLO sends the
 engine-published canary and protocol `1.0` / rules `1.0` versions.
 
+Online play has a dedicated pre-match room at `scenes/online/room/room.tscn`.
+The connect/room-list lobby hands the live session to it once the second seat
+binds; the room shows both seats (name, ready badge, ping), toggles readiness
+and hands off to the match on `MATCH_START`. Auto-start is server-driven — the
+client only renders that state. Names and readiness come from the server's
+`ROOM_ROSTER` broadcast, never from client-side inference; those frames pass
+through `SnapshotValidator.validate_room`, which ignores unknown fields so
+future room options (clock, ranked, ruleset) stay additive. Chat is not in
+scope. Run
+`godot --headless --path . res://tools/room_test.tscn` to pin the roster,
+ready, handoff and teardown paths.
+
 ## Platform matrix
 
 | Target | Status |

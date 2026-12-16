@@ -10,9 +10,10 @@ env:
   ENGINE_REF: 145dd3f2f2e33894afedcbcac05a3ca78e6ae2c0
   # The online server revision the end-to-end run builds against. It carries
   # the protocol fixes this harness depends on (ROOM_JOINED seat binding,
-  # COMMIT place echo, base64 exact f64 transport, bounded COMMIT events);
+  # COMMIT place echo, base64 exact f64 transport, bounded COMMIT events,
+  # ROOM_ROSTER for the pre-match room);
   # bump it together with the server repo.
-  SERVER_REF: 73b0a64a2e8c99319c65ba57203461fc7ceda9eb
+  SERVER_REF: 9ddecd6ad812e4b549df388750b5be1bef9bace7
   GODOT_VERSION: 4.7.2-stable
   GODOT: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64
   # Secrets are unavailable to fork PRs; gate the cross-repo steps on the
@@ -218,6 +219,10 @@ jobs:
           set -euxo pipefail
           OVPS_SERVER_BIN="$PWD/server/target/release/open-virtual-pool-server" \
             "$GODOT" --headless --path . res://tools/online_e2e_test.tscn
+          # The e2e harness drives OnlineMatch directly; this one walks the
+          # real Lobby -> Room -> Match scene flow with two live clients.
+          OVPS_SERVER_BIN="$PWD/server/target/release/open-virtual-pool-server" \
+            "$GODOT" --headless --path . res://tools/room_flow_test.tscn
 
       - name: Skip cross-repo end-to-end run (no server token)
         if: env.HAVE_SERVER_TOKEN != 'true'

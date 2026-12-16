@@ -231,6 +231,25 @@ func _exit_tree() -> void:
 
 # --------------------------------------------------------------- assertions
 
+## The pre-match room depends on real roster data. Assert both sockets saw
+## both names and the authoritative both-ready broadcast before the match.
+func _assert_roster() -> void:
+	for i in range(2):
+		var session = _sessions[i]
+		var roster: Dictionary = session.last_room_roster
+		var players: Array = roster.get("players", [])
+		if players.size() != 2:
+			_fail("seat %d never received a two-seat ROOM_ROSTER" % i)
+			continue
+		var names: Array[String] = []
+		for player in players:
+			names.append(String(player.get("name", "")))
+		_check(names.has("E2E Seat 1") and names.has("E2E Seat 2"),
+			"seat %d roster carries both real names: %s" % [i, str(names)])
+		_check(not session.last_ready_roster.is_empty(),
+			"seat %d received a ROOM_ROSTER with both seats ready" % i)
+
+
 func _assert_match() -> void:
 	var a = _driver(0)
 	var b = _driver(1)
@@ -241,6 +260,7 @@ func _assert_match() -> void:
 		+ ("" if not a.game_over_data.is_empty() else " (note: " + a.failed_note + ")"))
 	_check(not b.game_over_data.is_empty(), "seat 1 received GAME_OVER"
 		+ ("" if not b.game_over_data.is_empty() else " (note: " + b.failed_note + ")"))
+	_assert_roster()
 	if a.game_over_data.is_empty() or b.game_over_data.is_empty():
 		return
 

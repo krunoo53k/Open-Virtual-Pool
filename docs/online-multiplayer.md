@@ -40,6 +40,18 @@ state; an `ERROR` **rolls back** any speculative local state. See
 [`threat-model.md`](threat-model.md) for the accepted limitations (local solving
 and aim spoofing).
 
+## Pre-match room roster
+
+`scenes/online/room/room.tscn` sits between the lobby and the match. The
+server broadcasts `ROOM_ROSTER {room, phase, players:[{seat, name, ready,
+connected, rtt_ms}]}` whenever the roster changes (join, ready, leave,
+disconnect). `ROOM_LIST` is only a catalogue count and `MATCH_START` is only
+`{room, breaker}`, so neither carries player identity: the client displays the
+peer's name and readiness from the roster frame and never infers them. The
+frame is additive to protocol 1.1 — an older client logs and ignores the
+unknown type — and the client's room validator tolerates unknown fields so
+future room options (clock, ranked, ruleset) stay additive.
+
 ## C1 client work: both stages landed
 
 - **Stage 1.** `RackState` holds positions and rotations as flat **core-frame

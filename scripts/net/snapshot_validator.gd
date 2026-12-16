@@ -13,6 +13,9 @@ extends RefCounted
 
 const MAX_BALLS := 16
 
+## v1 rooms are two seats. A larger roster is malformed, not silently trimmed.
+const SEAT_COUNT := 2
+
 ## Core-frame ball radius tolerance and the small positive lift allowed above
 ## the bed (balls can be momentarily off the cloth in a snapshot).
 const Z_TOLERANCE := 0.005
@@ -64,6 +67,33 @@ static func _finite_number(value: Variant) -> bool:
 	if t != TYPE_FLOAT:
 		return false
 	return not is_nan(value) and not is_inf(value)
+
+
+## JSON parses every number as a float, so integral wire values must be
+## accepted in both shapes before a seat or a countdown can be read.
+static func _integral(value: Variant) -> bool:
+	if typeof(value) == TYPE_INT:
+		return true
+	if typeof(value) != TYPE_FLOAT:
+		return false
+	return not is_nan(value) and not is_inf(value) and floorf(value) == value
+
+
+static func _printable(value: String) -> bool:
+	for character in value:
+		var code := character.unicode_at(0)
+		if code < 32 or code == 127:
+			return false
+	return true
+
+
+static func _clean_name(value: Variant) -> String:
+	if typeof(value) != TYPE_STRING:
+		return ""
+	var name := String(value).strip_edges()
+	if name.length() < 1 or name.length() > 24 or not _printable(name):
+		return ""
+	return name
 
 
 ## A JSON null (from NaN), INF (from a huge exponent) or a non-number is never
@@ -240,6 +270,99 @@ static func _ints(value: Variant) -> PackedInt32Array:
 	for item in value:
 		out.append(int(item))
 	return out
+
+
+## Validate the room-level fields carried by ROOM_CREATE / ROOM_JOIN /
+## ROOM_JOINED / ROOM_LEFT / PLAYER_READY and by the roster part of ROOM_STATE.
+## Unknown fields are deliberately ignored: future room options (clock,
+## ranked, ruleset) stay additive and never break this boundary.
+## Returns {"ok", "error", "room"} with the normalised dictionary always set.
+static func validate_room(d: Variant) -> Dictionary:
+	var out: Dictionary = {}
+	if typeof(d) != TYPE_DICTIONARY:
+		return {"ok": false, "error": "room frame is not an object", "room": out}
+	if d.has("room"):
+		var id := str(d["room"])
+		if id.length() < 1 or id.length() > 64 or not _printable(id):
+			return _bad_room("room id is empty, too long or has control characters")
+		out["room"] = id
+	for key in ["name", "peer_name"]:
+		if not d.has(key):
+			continue
+		var name := _clean_name(d[key])
+		if name.is_empty():
+			return _bad_room(key + " is empty, too long or has control characters")
+		out[key] = name
+	if d.has("phase"):
+		var phase := str(d["phase"])
+		if phase != "waiting" and phase != "ready" and phase != "playing" \
+				and phase != "finished":
+			return _bad_room("unknown room phase: " + phase)
+		out["phase"] = phase
+	if d.has("seat"):
+		if not _integral(d["seat"]):
+			return _bad_room("room seat is not an integer")
+		var seat := int(d["seat"])
+		if seat != 0 and seat != 1:
+			return _bad_room("room seat is not 0 or 1")
+		out["seat"] = seat
+	if d.has("ready") and typeof(d["ready"]) != TYPE_BOOL:
+		return _bad_room("ready is not a boolean")
+	if d.has("ready"):
+		out["ready"] = d["ready"]
+	if d.has("players"):
+		var players: Variant = d["players"]
+		if typeof(players) != TYPE_ARRAY or players.size() > SEAT_COUNT:
+			return _bad_room("players is not an array of at most two seats")
+		var seen := {}
+		var entries: Array[Dictionary] = []
+		for player in players:
+			if typeof(player) != TYPE_DICTIONARY or not player.has("seat") \
+					or not _integral(player["seat"]):
+				return _bad_room("player seat is missing or not an integer")
+			var seat := int(player["seat"])
+			if seat != 0 and seat != 1 or seen.has(seat):
+				return _bad_room("duplicate or out of range player seat")
+			seen[seat] = true
+			var entry: Dictionary = {"seat": seat}
+			if player.has("name"):
+				if typeof(player["name"]) != TYPE_STRING:
+					return _bad_room("player name is not a string")
+				# An unoccupied seat legitimately carries an empty name.
+				var name := String(player["name"])
+				if not name.is_empty():
+					name = _clean_name(name)
+					if name.is_empty():
+						return _bad_room("player name is too long or has control characters")
+				entry["name"] = name
+			for boolean_key in ["ready", "connected"]:
+				if player.has(boolean_key):
+					if typeof(player[boolean_key]) != TYPE_BOOL:
+						return _bad_room(boolean_key + " is not a boolean")
+					entry[boolean_key] = player[boolean_key]
+			if player.has("rtt_ms"):
+				if not _finite_number(player["rtt_ms"]):
+					return _bad_room("rtt_ms is not finite")
+				var rtt := float(player["rtt_ms"])
+				if rtt < 0.0 or rtt > 60000.0:
+					return _bad_room("rtt_ms is out of range")
+				entry["rtt_ms"] = int(rtt)
+			entries.append(entry)
+		out["players"] = entries
+	if d.has("starts_at_ms"):
+		if not _finite_number(d["starts_at_ms"]) or float(d["starts_at_ms"]) < 0.0:
+			return _bad_room("starts_at_ms is not a non-negative number")
+		out["starts_at_ms"] = int(d["starts_at_ms"])
+	elif d.has("countdown_ms"):
+		if not _finite_number(d["countdown_ms"]) or float(d["countdown_ms"]) < 0.0 \
+				or float(d["countdown_ms"]) > 600000.0:
+			return _bad_room("countdown_ms is out of range")
+		out["starts_at_ms"] = Time.get_ticks_msec() + int(d["countdown_ms"])
+	return {"ok": true, "error": "", "room": out}
+
+
+static func _bad_room(error: String) -> Dictionary:
+	return {"ok": false, "error": error, "room": {}}
 
 
 ## Validate a COMMIT before it reaches the match composer. Checks the closed
