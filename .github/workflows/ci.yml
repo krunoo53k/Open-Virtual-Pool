@@ -13,7 +13,7 @@ env:
   # COMMIT place echo, base64 exact f64 transport, bounded COMMIT events,
   # ROOM_ROSTER for the pre-match room);
   # bump it together with the server repo.
-  SERVER_REF: 9ddecd6ad812e4b549df388750b5be1bef9bace7
+  SERVER_REF: 399678abdc20edf5a0d848bf2063225d885d8cff
   GODOT_VERSION: 4.7.2-stable
   GODOT: /tmp/godot/Godot_v4.7.2-stable_linux.x86_64
   # Secrets are unavailable to fork PRs; gate the cross-repo steps on the
