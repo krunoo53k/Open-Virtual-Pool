@@ -1,0 +1,98 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scenes/online/room/player_card.gd" id="1_card"]
+
+[sub_resource type="StyleBoxFlat" id="CardNormal"]
+bg_color = Color(0.141, 0.086, 0.055, 0.96)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.549, 0.443, 0.153, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+content_margin_left = 14
+content_margin_top = 12
+content_margin_right = 14
+content_margin_bottom = 12
+
+[sub_resource type="StyleBoxFlat" id="CardLocal"]
+bg_color = Color(0.141, 0.086, 0.055, 0.98)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.831, 0.686, 0.216, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+content_margin_left = 14
+content_margin_top = 12
+content_margin_right = 14
+content_margin_bottom = 12
+
+[sub_resource type="StyleBoxFlat" id="AvatarBox"]
+bg_color = Color(0.337, 0.216, 0.137, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.549, 0.443, 0.153, 1)
+corner_radius_top_left = 23
+corner_radius_top_right = 23
+corner_radius_bottom_right = 23
+corner_radius_bottom_left = 23
+
+[node name="PlayerCard" type="PanelContainer"]
+normal_style = SubResource("CardNormal")
+local_style = SubResource("CardLocal")
+script = ExtResource("1_card")
+
+[node name="Margin" type="MarginContainer" parent="."]
+theme_override_constants/margin_left = 0
+theme_override_constants/margin_top = 0
+theme_override_constants/margin_right = 0
+theme_override_constants/margin_bottom = 0
+
+[node name="VBox" type="VBoxContainer" parent="Margin"]
+theme_override_constants/separation = 8
+
+[node name="Row" type="HBoxContainer" parent="Margin/VBox"]
+theme_override_constants/separation = 12
+
+[node name="Avatar" type="PanelContainer" parent="Margin/VBox/Row"]
+custom_minimum_size = Vector2(46, 46)
+theme_override_styles/panel = SubResource("AvatarBox")
+
+[node name="Initial" type="Label" parent="Margin/VBox/Row/Avatar"]
+theme_type_variation = &"GroupTag"
+text = "?"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Identity" type="VBoxContainer" parent="Margin/VBox/Row"]
+size_flags_horizontal = 3
+
+[node name="Name" type="Label" parent="Margin/VBox/Row/Identity"]
+theme_type_variation = &"GroupTag"
+text = "Open seat"
+
+[node name="Sub" type="Label" parent="Margin/VBox/Row/Identity"]
+theme_type_variation = &"Caption"
+text = "Waiting for opponent"
+
+[node name="Badge" type="Label" parent="Margin/VBox/Row"]
+custom_minimum_size = Vector2(120, 0)
+theme_type_variation = &"Caption"
+text = "OPEN SEAT"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Foot" type="HBoxContainer" parent="Margin/VBox"]
+
+[node name="Connection" type="Label" parent="Margin/VBox/Foot"]
+theme_type_variation = &"Caption"
+text = "Offline"

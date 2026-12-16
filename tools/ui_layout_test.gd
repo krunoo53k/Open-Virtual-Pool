@@ -8,6 +8,7 @@ extends Node
 
 const MENU := "res://scenes/main_menu/main_menu.tscn"
 const HUD := "res://scenes/hud/hud.tscn"
+const ROOM := "res://scenes/online/room/room.tscn"
 const VIEW := Vector2(1920, 1080)
 
 var _fails := 0
@@ -46,6 +47,7 @@ func _ready() -> void:
 	for path in ["TurnStatus", "BallTracker", "FoulBanner", "ResultBanner",
 		"ResultBackdrop", "CalledPocketPicker", "PauseMenu"]:
 		_bounds(hud, path)
+	await _room_bounds()
 	if hud.get_node_or_null("VersionStamp") == null:
 		_fail("version stamp missing")
 	_balls(hud, state)
@@ -102,6 +104,24 @@ func _menu_wrapped_in_frame(menu: Node) -> void:
 		if r.position.x < outer.position.x - 1 or r.position.y < outer.position.y - 1 \
 				or r.end.x > outer.end.x + 1 or r.end.y > outer.end.y + 1:
 			_fail("menu escapes the frame: %s %s outside %s" % [child.name, r, outer])
+
+
+## The pre-match room is a real screen now: pin its panel, cards and buttons
+## for clipping at every resolution CI runs this harness at.
+func _room_bounds() -> void:
+	var session := NetworkSession.new()
+	add_child(session)
+	OnlineHandoff.set_handoff(session, 0, "RGG-42", "Ana", true)
+	var room := (load(ROOM) as PackedScene).instantiate()
+	add_child(room)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	for path in ["Panel", "Panel/Margin/VBox/RoomMeta", "Panel/Margin/VBox/Roster",
+		"Panel/Margin/VBox/Roster/PlayerCard", "Panel/Margin/VBox/Actions/ReadyButton",
+		"Panel/Margin/VBox/Actions/LeaveButton", "Panel/Margin/VBox/Status"]:
+		_bounds(room, path)
+	if room.get_node("Panel/Margin/VBox/Roster").get_child_count() != 2:
+		_fail("room did not instantiate two player cards")
 
 
 func _balls(hud: Node, state: MatchState) -> void:

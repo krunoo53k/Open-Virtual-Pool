@@ -17,6 +17,11 @@ signal welcome(token: String)
 signal room_joined(data: Dictionary)
 signal room_list(rooms: Array)
 signal room_state(state: Dictionary)
+## Validated room-level frames (ROOM_ROSTER, ROOM_JOINED/LEFT and the roster
+## part of ROOM_STATE) for the pre-match room screen. The rack
+## snapshots keep their own signal; a snapshot without a rack still carries
+## roster truth this way.
+signal room_message(message: Dictionary)
 signal commit(data: Dictionary)
 signal aim_received(data: Dictionary)
 signal place_preview_received(data: Dictionary)
@@ -43,6 +48,14 @@ var rtt_ms := -1
 ## keeping it lets a late subscriber catch up instead of waiting for a push
 ## that will never come.
 var last_room_state: Dictionary = {}
+## MATCH_START can land between the lobby's scene switch and the room scene's
+## _ready. Keeping it lets the room catch up instead of missing its start.
+var last_match_start: Dictionary = {}
+## Latest validated ROOM_ROSTER, plus the one where both seats were ready.
+## Kept here like last_room_state so a scene switch cannot lose either frame,
+## and so an end-to-end harness can assert on the real wire.
+var last_room_roster: Dictionary = {}
+var last_ready_roster: Dictionary = {}
 var peer_name := ""
 var room_id := ""
 var seat := -1
@@ -227,9 +240,13 @@ func _on_data(text: String) -> void:
 			# ever gets; _remember stores room and seat.
 			_remember(data)
 			room_joined.emit(data)
+			_emit_room_message(data)
 		"ROOM_LIST":
 			room_list.emit(Array(data.get("rooms", [])))
 		"ROOM_STATE":
+			# Roster/options fields are validated on their own: a future
+			# ready-phase snapshot need not carry a rack/match to be useful.
+			_emit_room_message(data)
 			var checked := _emit_snapshot("room_state", room_state, data)
 			if not checked.is_empty():
 				last_room_state = checked
@@ -247,13 +264,18 @@ func _on_data(text: String) -> void:
 			_on_error(data)
 		"MATCH_START":
 			_remember(data)
+			last_match_start = data.duplicate(true)
 			match_start_received.emit(data)
 		"PING":
 			# Protocol §2: a server heartbeat must be answered or the server
 			# drops this connection after 10 s without a PONG.
 			send({"type": "PONG"})
+		"ROOM_ROSTER":
+			_remember(data)
+			_emit_room_message(data)
 		"ROOM_CREATE", "ROOM_JOIN", "ROOM_LEFT", "PLAYER_READY", "REMATCH":
 			_remember(data)
+			_emit_room_message(data)
 		_:
 			# Unknown types are logged and ignored; never crash on a frame from
 			# an arbitrary server.
@@ -267,6 +289,26 @@ func _remember(data: Dictionary) -> void:
 		seat = int(data["seat"])
 	if data.has("peer_name"):
 		peer_name = str(data["peer_name"])
+
+
+## Room frames are display truth only: validate before a view can touch them,
+## reject (never clamp) anything malformed, and keep the wire type so one
+## signal can drive every pre-match screen state.
+func _emit_room_message(data: Dictionary) -> Dictionary:
+	var check := SnapshotValidator.validate_room(data)
+	if not check["ok"]:
+		error_received.emit("malformed", "room: " + str(check["error"]), -1)
+		return {}
+	var out: Dictionary = (check["room"] as Dictionary).duplicate()
+	out["type"] = str(data.get("type", ""))
+	if str(out["type"]) == "ROOM_ROSTER":
+		last_room_roster = out.duplicate()
+		var players: Array = out.get("players", [])
+		if players.size() == 2 and bool(players[0].get("ready", false)) \
+				and bool(players[1].get("ready", false)):
+			last_ready_roster = out.duplicate()
+	room_message.emit(out)
+	return out
 
 
 ## Validate a snapshot before emitting it. Returns the normalised dictionary
