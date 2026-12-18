@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-18T15:06:00Z",
+  "title": "Design System: Open Virtual Pool",
+  "seededFrom": "62b47bacd5f0100a",
+  "extensions": {
+    "colorMeta": {
+      "night": { "role": "ground", "displayName": "Night Ground", "canonical": "#0A0908", "tonalRamp": ["#0B0B0B", "#262524", "#434240", "#62615F", "#838280", "#A6A5A3", "#CAC9C8", "#EFEEEE"] },
+      "lacquer": { "role": "ground", "displayName": "Lacquer", "canonical": "#141110", "tonalRamp": ["#0C0B0B", "#272424", "#444140", "#64605F", "#858180", "#A8A4A3", "#CBC8C7", "#F0EEED"] },
+      "raised": { "role": "ground", "displayName": "Raised Chip", "canonical": "#1C1510", "tonalRamp": ["#0D0B09", "#292421", "#48403B", "#685F59", "#89807A", "#ACA39D", "#CEC8C3", "#F1EEEB"] },
+      "walnut": { "role": "ground", "displayName": "Walnut Rail", "canonical": "#2A1B10", "tonalRamp": ["#0F0A07", "#2D231C", "#4D3F34", "#6F5D51", "#917E71", "#B3A195", "#D4C6BD", "#F4EDE8"] },
+      "walnut-light": { "role": "ground", "displayName": "Walnut Light", "canonical": "#4A331D", "tonalRamp": ["#100A05", "#302215", "#523D2B", "#755C45", "#977D65", "#B8A08B", "#D8C5B5", "#F7ECE3"] },
+      "brass": { "role": "accent", "displayName": "Brass", "canonical": "#C9A24B", "tonalRamp": ["#130900", "#352100", "#5A3C00", "#7E5B00", "#A17C21", "#C1A059", "#DFC693", "#FBEDD1"] },
+      "brass-dim": { "role": "accent", "displayName": "Brass Dim", "canonical": "#7A5A34", "tonalRamp": ["#120902", "#32210B", "#563C1D", "#7A5A35", "#9D7B55", "#BD9F7D", "#DCC5AC", "#F9ECDE"] },
+      "lamp": { "role": "text-primary", "displayName": "Lamp Ivory", "canonical": "#E8D9B0", "tonalRamp": ["#0E0B03", "#2C2410", "#4C4123", "#6D603C", "#8F815C", "#B1A483", "#D2C9AF", "#F3EEE0"] },
+      "muted": { "role": "text-secondary", "displayName": "Muted Ink", "canonical": "#9A917F", "tonalRamp": ["#0D0B07", "#29241B", "#484134", "#696050", "#8A8170", "#ACA494", "#CEC8BD", "#F1EEE7"] },
+      "felt": { "role": "table", "displayName": "Felt Green", "canonical": "#2E5C43", "tonalRamp": ["#040E08", "#112B1D", "#254B36", "#3F6D53", "#608F74", "#87B098", "#B3D2BF", "#E2F4E9"] },
+      "oxblood": { "role": "state-foul", "displayName": "Oxblood", "canonical": "#8C2F22", "tonalRamp": ["#1A0302", "#451009", "#71241A", "#9C4032", "#C26252", "#E28A7A", "#FAB6A9", "#FFE4DC"] },
+      "oxblood-deep": { "role": "state-foul", "displayName": "Oxblood Deep", "canonical": "#5C1F16", "tonalRamp": ["#170604", "#3D1913", "#653027", "#8D4C41", "#B26D61", "#D29387", "#EDBCB3", "#FFE7E2"] },
+      "chalk-blue": { "role": "state-call", "displayName": "Chalk Blue", "canonical": "#8FB4D4", "tonalRamp": ["#040C14", "#142737", "#29455C", "#436581", "#6487A4", "#8AA9C4", "#B5CCE1", "#E3F0FC"] },
+      "wait-red": { "role": "state-waiting", "displayName": "Wait Red", "canonical": "#CE6047", "tonalRamp": ["#1C0200", "#480C01", "#761F0A", "#A23A23", "#C95D45", "#E88770", "#FFB4A2", "#FFE3D8"] }
+    },
+    "typographyMeta": {
+      "title": { "displayName": "Title", "purpose": "Game title and boot splash only. Barlow Condensed SemiBold 96px lamp ivory." },
+      "heading": { "displayName": "Heading", "purpose": "Screen headings. SemiBold 34px brass; the result banner overrides to 46px for the winner line." },
+      "status": { "displayName": "Status", "purpose": "Live match state — turn line, room status, foul reason. SemiBold 26px lamp; also the Button font size." },
+      "group-tag": { "displayName": "GroupTag", "purpose": "Group tags (solids/stripes/open) and seat initials. SemiBold 20px lamp." },
+      "body": { "displayName": "Body", "purpose": "Default Label size. Regular 20px lamp." },
+      "caption": { "displayName": "Caption", "purpose": "Secondary lines — mode line, hints, version stamp, tracker legends. Regular 17px muted." }
+    },
+    "shadows": [
+      { "name": "plate", "value": "0 5px 14px rgba(0,0,0,0.55)", "purpose": "Scorecard plates (PanelContainer/ItemList/PopupMenu panel stylebox in tools/build_ui_theme.gd)." },
+      { "name": "stamp", "value": "0 4px 10px rgba(0,0,0,0.5)", "purpose": "Foul stamp (scenes/hud/foul_banner/foul_banner.tscn)." },
+      { "name": "card", "value": "0 4px 10px rgba(0,0,0,0.45)", "purpose": "Room player cards (scenes/online/room/player_card.tscn)." }
+    ],
+    "breakpoints": [
+      { "name": "768p", "value": "1366x768" },
+      { "name": "1080p", "value": "1920x1080 (reference viewport)" },
+      { "name": "1440p", "value": "2560x1440" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Button Chip",
+      "kind": "button",
+      "refersTo": "button-chip",
+      "description": "Rail-wood chip: the only button form. Printed-mark states — hairline at rest, filled pressed, dimmed disabled.",
+      "html": "<button class=\"ds-chip\">Play (hotseat 2P)</button>",
+      "css": ".ds-chip { font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 26px; color: #E8D9B0; background: #1C1510; border: 1px solid #7A5A34; border-radius: 3px; padding: 10px 20px; cursor: pointer; } .ds-chip:hover { background: #2A1B10; border-color: #C9A24B; color: #C9A24B; } .ds-chip:focus-visible { background: #2A1B10; border: 2px solid #C9A24B; color: #C9A24B; outline: none; } .ds-chip:active { background: #C9A24B; border-color: #C9A24B; color: #0A0908; } .ds-chip:disabled { background: #141110; border-color: #4A331D; color: #9A917F; cursor: default; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "text-field",
+      "description": "The night ground itself ringed by one brass hairline; brass ring and caret on focus.",
+      "html": "<input class=\"ds-field\" type=\"text\" placeholder=\"ws://127.0.0.1:8765\" value=\"ws://127.0.0.1:8765\">",
+      "css": ".ds-field { font-family: 'Barlow Condensed', sans-serif; font-size: 20px; color: #E8D9B0; background: #0A0908; border: 1px solid #7A5A34; border-radius: 3px; padding: 8px 12px; caret-color: #C9A24B; } .ds-field::placeholder { color: #9A917F; } .ds-field:focus { border-color: #C9A24B; outline: none; } .ds-field::selection { background: rgba(201,162,75,0.35); }"
+    },
+    {
+      "name": "Scorecard Plate",
+      "kind": "card",
+      "refersTo": "scorecard-plate",
+      "description": "Every panel is a scorecard plate: lacquer at 96%, one brass hairline, soft offset shadow. No panel ever sits over the table during play.",
+      "html": "<div class=\"ds-plate\"><span class=\"ds-plate-heading\">Online Multiplayer</span><div class=\"ds-plate-body\">Server URL input and room list live here.</div></div>",
+      "css": ".ds-plate { background: rgba(20,17,16,0.96); border: 1px solid #7A5A34; border-radius: 6px; padding: 18px; box-shadow: 0 5px 14px rgba(0,0,0,0.55); font-family: 'Barlow Condensed', sans-serif; color: #E8D9B0; } .ds-plate-heading { display: block; font-weight: 600; font-size: 34px; color: #C9A24B; text-align: center; margin-bottom: 10px; } .ds-plate-body { font-size: 20px; color: #E8D9B0; }"
+    },
+    {
+      "name": "Foul Stamp",
+      "kind": "custom",
+      "refersTo": "foul-stamp",
+      "description": "Oxblood stamp across the top edge announcing a foul. Never over the table.",
+      "html": "<div class=\"ds-foul\"><span class=\"ds-foul-word\">FOUL</span><span class=\"ds-foul-reason\">scratch in the side pocket</span></div>",
+      "css": ".ds-foul { display: inline-flex; align-items: center; gap: 12px; background: rgba(140,47,34,0.97); border: 1px solid #5C1F16; border-radius: 3px; padding: 10px 14px; box-shadow: 0 4px 10px rgba(0,0,0,0.5); font-family: 'Barlow Condensed', sans-serif; } .ds-foul-word { font-weight: 600; font-size: 34px; color: #E8D9B0; } .ds-foul-reason { font-weight: 600; font-size: 26px; color: #E8D9B0; }"
+    },
+    {
+      "name": "Called Pocket Chip",
+      "kind": "chip",
+      "refersTo": null,
+      "description": "Six fixed cells for the 8-ball call; one ink per pocket — chalk blue selected, muted unselected (scenes/hud/called_pocket_picker/called_pocket_picker.gd).",
+      "html": "<div class=\"ds-pockets\"><span class=\"ds-pocket ds-pocket-selected\">TL</span><span class=\"ds-pocket\">TR</span><span class=\"ds-pocket\">BL</span><span class=\"ds-pocket\">BR</span><span class=\"ds-pocket\">LS</span><span class=\"ds-pocket\">RS</span></div>",
+      "css": ".ds-pockets { display: flex; gap: 10px; font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 20px; } .ds-pocket { color: #9A917F; } .ds-pocket-selected { color: #8FB4D4; }"
+    },
+    {
+      "name": "Ball Token",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "Real ball texture in a fixed cell; state is a mark on the ball itself — potted balls dim (modulate 0.32,0.29,0.25,0.55 in scenes/hud/ball_tracker/ball_token.gd). CSS values approximate the Godot modulate.",
+      "html": "<div class=\"ds-balls\"><span class=\"ds-ball\">1</span><span class=\"ds-ball ds-ball-potted\">2</span><span class=\"ds-ball\">3</span></div>",
+      "css": ".ds-balls { display: flex; gap: 4px; } .ds-ball { width: 28px; height: 28px; border-radius: 50%; background: #E8D9B0; color: #0A0908; font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 17px; display: flex; align-items: center; justify-content: center; } .ds-ball-potted { opacity: 0.55; filter: brightness(0.5) saturate(0.6); }"
+    },
+    {
+      "name": "Player Card",
+      "kind": "card",
+      "refersTo": null,
+      "description": "Room seat card: lacquer plate with brass hairline; the local player's card burns brighter (raised ground, brass border). Badge ink: brass ready, wait red waiting, muted empty.",
+      "html": "<div class=\"ds-card\"><span class=\"ds-avatar\">K</span><div class=\"ds-identity\"><span class=\"ds-card-name\">Kruno</span><span class=\"ds-card-sub\">Seat 1 · You</span></div><span class=\"ds-badge ds-badge-ready\">READY</span></div>",
+      "css": ".ds-card { display: flex; align-items: center; gap: 12px; background: rgba(28,21,16,0.98); border: 1px solid #C9A24B; border-radius: 6px; padding: 12px 14px; box-shadow: 0 4px 10px rgba(0,0,0,0.45); font-family: 'Barlow Condensed', sans-serif; } .ds-avatar { width: 46px; height: 46px; border-radius: 23px; background: #2A1B10; border: 1px solid #7A5A34; color: #C9A24B; font-weight: 600; font-size: 20px; display: flex; align-items: center; justify-content: center; } .ds-identity { display: flex; flex-direction: column; gap: 2px; } .ds-card-name { font-size: 20px; color: #E8D9B0; } .ds-card-sub { font-size: 17px; color: #9A917F; } .ds-badge { font-weight: 600; font-size: 20px; margin-left: auto; } .ds-badge-ready { color: #C9A24B; } .ds-badge-waiting { color: #CE6047; } .ds-badge-empty { color: #9A917F; }"
+    },
+    {
+      "name": "Night Backdrop",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "The shared dark room: night ground, three lamp pools, a title pool, and corner vignette (scenes/ui/night_backdrop/night_backdrop.gdshader). CSS gradients approximate the shader.",
+      "html": "<div class=\"ds-backdrop\"><span class=\"ds-backdrop-title\">OPEN VIRTUAL POOL</span></div>",
+      "css": ".ds-backdrop { min-height: 100%; background-color: #0A0908; background-image: radial-gradient(ellipse 17% 30% at 33.3% 13%, rgba(232,217,176,0.13), transparent 70%), radial-gradient(ellipse 17% 30% at 50% 13%, rgba(232,217,176,0.13), transparent 70%), radial-gradient(ellipse 17% 30% at 66.7% 13%, rgba(232,217,176,0.13), transparent 70%), radial-gradient(ellipse 31% 55% at 50% 35%, rgba(232,217,176,0.085), transparent 70%), radial-gradient(ellipse 71% 71% at 50% 50%, transparent 55%, rgba(0,0,0,0.38) 100%); display: flex; align-items: center; justify-content: center; } .ds-backdrop-title { font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 96px; color: #E8D9B0; text-transform: uppercase; }"
+    },
+    {
+      "name": "Hanging Lamp",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "The only representational furniture: cord, felt-green shade, lamp bulb (scenes/ui/lamp/lamp.tscn). Three hang in a row above the title.",
+      "html": "<div class=\"ds-lampbar\"><div class=\"ds-lamp\"><span class=\"ds-lamp-cord\"></span><span class=\"ds-lamp-shade\"></span><span class=\"ds-lamp-bulb\"></span></div><div class=\"ds-lamp\"><span class=\"ds-lamp-cord\"></span><span class=\"ds-lamp-shade\"></span><span class=\"ds-lamp-bulb\"></span></div><div class=\"ds-lamp\"><span class=\"ds-lamp-cord\"></span><span class=\"ds-lamp-shade\"></span><span class=\"ds-lamp-bulb\"></span></div></div>",
+      "css": ".ds-lampbar { display: flex; gap: 208px; justify-content: center; } .ds-lamp { position: relative; width: 112px; height: 85px; display: flex; flex-direction: column; align-items: center; } .ds-lamp-cord { width: 2px; height: 58px; background: rgba(122,90,52,0.55); } .ds-lamp-shade { width: 112px; height: 13px; background: #2E5C43; border-radius: 6px; } .ds-lamp-bulb { width: 92px; height: 4px; background: rgba(232,217,176,0.75); margin-top: 0; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Night Hall",
+    "overview": "The game is the lit table in a dark room; the UI is the room's shadow, not a layer on top of the table. Darkness is the material: a near-black lacquer ground (#0A0908), lamp-ivory type (#E8D9B0) as if lit by the hanging lamps, walnut chips ringed by brass hairlines. Every panel is a scorecard kept at the room's edge — the HUD is a printed match sheet, a foul stamps oxblood across the top, the winner's plate is brass on lacquer. The player believes the table is the truth, and the UI never argues with it.\n\nThe world refuses the category default — felt-green plus gold panels floating on black — and refuses the generic dark game menu. It stays recognizable with the content removed: dark room, brass hairline, lamp glow.\n\nOne binding constraint shapes every screen: the play field stays clean. UI is edge-anchored and never covers the table; menus float in the lamp light on the night backdrop with no panel behind them. Motion: the build ships none — state changes are instant ink swaps, and the boot splash hard-hides after 1.2s.",
+    "keyCharacteristics": [
+      "Darkness is the material; light is spent only where the game is.",
+      "Edge-anchored scorecard UI; the table is never covered.",
+      "Structure by brass hairlines and scale contrast alone — zero ornament.",
+      "Sparse semantic state inks: brass = active, oxblood = foul, chalk blue = call, wait red = waiting.",
+      "One typeface (Barlow Condensed, OFL), hierarchy by size alone."
+    ],
+    "rules": [
+      { "name": "The Felt Rule", "body": "Felt green (#2E5C43) belongs to the table; it appears only on the lamp shade and the rail strip, never on a panel, chip, or plate.", "section": "colors" },
+      { "name": "The One Ink Rule", "body": "One ink per state on one ground, and the active one burns brightest: brass for active, muted for idle. Never two competing inks on one row.", "section": "colors" },
+      { "name": "The Hairline Rule", "body": "Structure is drawn with 1px brass hairlines and tonal steps, never with ornament, extra fills, or heavy borders.", "section": "colors" }
+    ],
+    "dos": [
+      "Do anchor every HUD element to a screen edge and keep the table clear — the user's binding constraint.",
+      "Do author palette changes in `tools/build_ui_theme.gd` and regenerate `resources/ui_theme.theme`; scene inks live in the scene that stamps them.",
+      "Do draw structure with 1px brass hairlines and tonal steps.",
+      "Do build hierarchy with the established type scale (96/34/26/20/17) and scale contrast alone.",
+      "Do keep one ink per state on one ground, active burning brightest (brass over muted).",
+      "Do express state as a mark in a fixed cell — a dimmed ball, a colored badge, an inked name.",
+      "Do vendor OFL-licensed fonts only (current: Barlow Condensed)."
+    ],
+    "donts": [
+      "Don't put any UI over the felt — no panel, banner, or chip may cover the table during play.",
+      "Don't use gradient text or gradient fills on type; lamp light comes from the backdrop shader's pools, never from text.",
+      "Don't use kicker eyebrows or over-labels above headings; hierarchy is scale-only.",
+      "Don't add ornament, icons, or decorative shapes; the lamp and the rail strip are the only representational forms.",
+      "Don't use felt green (#2E5C43) on panels, chips, or plates.",
+      "Don't invent type steps between the established sizes, and don't introduce colors outside the palette and the state inks.",
+      "Don't add shadows beyond the plate/stamp vocabulary."
+    ]
+  }
+}
