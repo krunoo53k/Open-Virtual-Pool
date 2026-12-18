@@ -19,6 +19,7 @@ theme_override_constants/separation = 6
 metadata/action = "cue_draw"
 
 [node name="Label" type="Label" parent="Rows/CueDraw"]
+custom_minimum_size = Vector2(96, 0)
 text = "Draw"
 
 [node name="KeyOption" type="OptionButton" parent="Rows/CueDraw"]
@@ -27,6 +28,7 @@ text = "Draw"
 metadata/action = "fine_trim"
 
 [node name="Label" type="Label" parent="Rows/FineTrim"]
+custom_minimum_size = Vector2(96, 0)
 text = "Fine trim"
 
 [node name="KeyOption" type="OptionButton" parent="Rows/FineTrim"]
@@ -35,6 +37,7 @@ text = "Fine trim"
 metadata/action = "english_hold"
 
 [node name="Label" type="Label" parent="Rows/EnglishHold"]
+custom_minimum_size = Vector2(96, 0)
 text = "English"
 
 [node name="KeyOption" type="OptionButton" parent="Rows/EnglishHold"]
@@ -43,6 +46,7 @@ text = "English"
 metadata/action = "camera_toggle"
 
 [node name="Label" type="Label" parent="Rows/CameraToggle"]
+custom_minimum_size = Vector2(96, 0)
 text = "Camera"
 
 [node name="KeyOption" type="OptionButton" parent="Rows/CameraToggle"]

@@ -50,6 +50,7 @@ horizontal_alignment = 1
 [node name="DisplayRow" type="HBoxContainer" parent="Panel/Margin/VBox"]
 
 [node name="Label" type="Label" parent="Panel/Margin/VBox/DisplayRow"]
+custom_minimum_size = Vector2(96, 0)
 text = "Display mode"
 
 [node name="DisplayMode" type="OptionButton" parent="Panel/Margin/VBox/DisplayRow"]
