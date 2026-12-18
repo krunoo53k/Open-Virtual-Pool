@@ -16,6 +16,8 @@
 | Long comment essays and change-history in doc comments | Hides the code; goes stale | Two lines: what and why. History belongs in git |
 | Coordinate-frame conversion (`_to_godot`) called from many places | One missed call = mirrored spin | Convert only inside the physics adapter node |
 | A `GameManager`/`Controller` autoload that everything calls | Global state by another name | Composer scene + signals. Autoload only with a justification |
+| `label.modulate = state_color` to tint a label | Modulate multiplies the font color, so the intended ink never renders (chalk over lamp ivory turns muddy green-grey) and states blur together | `label.add_theme_color_override("font_color", ink)` — replaces the color instead of multiplying it |
+| Center-anchored `PanelContainer` with fixed offsets bigger than the content | A dead band below the content; the plate reads unfinished | Zero offsets plus `grow_horizontal/vertical = 2`: the plate wraps its content and stays centered |
 
 ## Before / after (shape, not code)
 
