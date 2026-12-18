@@ -1,15 +1,37 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scenes/hud/foul_banner/foul_banner.gd" id="1_foul"]
 
+[sub_resource type="StyleBoxFlat" id="FoulStamp"]
+bg_color = Color(0.549, 0.184, 0.133, 0.97)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.361, 0.122, 0.086, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+content_margin_left = 14
+content_margin_top = 10
+content_margin_right = 14
+content_margin_bottom = 10
+shadow_color = Color(0, 0, 0, 0.5)
+shadow_size = 10
+shadow_offset = Vector2(0, 4)
+
 [node name="FoulBanner" type="PanelContainer"]
 visible = false
+theme_override_styles/panel = SubResource("FoulStamp")
 script = ExtResource("1_foul")
 
 [node name="Row" type="HBoxContainer" parent="."]
+theme_override_constants/separation = 12
 
 [node name="Caption" type="Label" parent="Row"]
 theme_type_variation = &"Heading"
+theme_override_colors/font_color = Color(0.910, 0.851, 0.690, 1)
 text = "FOUL"
 
 [node name="ReasonLabel" type="Label" parent="Row"]

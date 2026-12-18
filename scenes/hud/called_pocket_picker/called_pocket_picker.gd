@@ -40,5 +40,6 @@ func selected_index() -> int:
 func _highlight() -> void:
 	for i in POCKET_NAMES.size():
 		var label := get_node("Rows/Pockets/Pocket%d" % i) as Label
-		label.modulate = Color.YELLOW if i == _selected else Color.WHITE
+		var ink := Color("#8FB4D4") if i == _selected else Color("#9A917F")
+		label.add_theme_color_override("font_color", ink)
 	$Rows/SelectionLabel.text = "called: %s (%d)" % [POCKET_NAMES[_selected], _selected]
