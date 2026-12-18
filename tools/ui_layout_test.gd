@@ -152,7 +152,7 @@ func _fonts(menu: Node) -> void:
 	if not (font is FontFile) or not String(font.resource_path).ends_with("SemiBold.ttf"):
 		_fail("custom button font not applied")
 	var title := menu.get_node("TitleButtons/Frame/Menu/Title") as Label
-	if title.get_theme_font_size("font_size") != 68:
+	if title.get_theme_font_size("font_size") != 96:
 		_fail("title font size not applied")
 
 

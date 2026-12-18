@@ -17,7 +17,7 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-color = Color(0.01, 0.03, 0.02, 0.94)
+color = Color(0.039, 0.035, 0.031, 0.94)
 
 [node name="Panel" type="PanelContainer" parent="."]
 layout_mode = 1
@@ -50,6 +50,7 @@ horizontal_alignment = 1
 [node name="DisplayRow" type="HBoxContainer" parent="Panel/Margin/VBox"]
 
 [node name="Label" type="Label" parent="Panel/Margin/VBox/DisplayRow"]
+custom_minimum_size = Vector2(96, 0)
 text = "Display mode"
 
 [node name="DisplayMode" type="OptionButton" parent="Panel/Margin/VBox/DisplayRow"]

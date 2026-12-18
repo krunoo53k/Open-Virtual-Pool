@@ -1,6 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scenes/main_menu/title_buttons/title_buttons.gd" id="1_title"]
+
+[sub_resource type="StyleBoxEmpty" id="FrameInk"]
 
 [node name="TitleButtons" type="Control"]
 layout_mode = 3
@@ -11,21 +13,9 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_title")
 
-[node name="Glow" type="ColorRect" parent="."]
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -264.5
-offset_top = -226.5
-offset_right = 264.5
-offset_bottom = 226.5
-color = Color(0.07, 0.22, 0.16, 0.55)
-
-; Frame carries no fixed size: it centers and grows to wrap the menu plus
-; the theme's panel margins, so content changes cannot overflow the panel.
+; Frame carries no fixed size: it centers and grows to wrap the menu, so
+; content changes cannot overflow. The plate is empty — the title floats in
+; the lamp light instead of sitting on a panel.
 [node name="Frame" type="PanelContainer" parent="."]
 layout_mode = 1
 anchors_preset = 8
@@ -33,6 +23,9 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("FrameInk")
 
 [node name="Menu" type="VBoxContainer" parent="Frame"]
 layout_mode = 2
@@ -48,18 +41,32 @@ theme_type_variation = &"Caption"
 text = "BCA 8-BALL   ·   HOTSEAT TWO PLAYER"
 horizontal_alignment = 1
 
+[node name="Divider" type="ColorRect" parent="Frame/Menu"]
+custom_minimum_size = Vector2(480, 1)
+layout_mode = 2
+size_flags_horizontal = 1
+color = Color(0.478, 0.353, 0.204, 0.85)
+
 [node name="PlayButton" type="Button" parent="Frame/Menu"]
-custom_minimum_size = Vector2(320, 0)
+custom_minimum_size = Vector2(420, 0)
+layout_mode = 2
+size_flags_horizontal = 1
 text = "Play (hotseat 2P)"
 
 [node name="OnlineButton" type="Button" parent="Frame/Menu"]
-custom_minimum_size = Vector2(320, 0)
+custom_minimum_size = Vector2(420, 0)
+layout_mode = 2
+size_flags_horizontal = 1
 text = "Online"
 
 [node name="OptionsButton" type="Button" parent="Frame/Menu"]
-custom_minimum_size = Vector2(320, 0)
+custom_minimum_size = Vector2(420, 0)
+layout_mode = 2
+size_flags_horizontal = 1
 text = "Options"
 
 [node name="QuitButton" type="Button" parent="Frame/Menu"]
-custom_minimum_size = Vector2(320, 0)
+custom_minimum_size = Vector2(420, 0)
+layout_mode = 2
+size_flags_horizontal = 1
 text = "Quit"

@@ -16,7 +16,7 @@ func set_ball(number: int, texture: Texture2D) -> void:
 
 func set_potted(potted: bool) -> void:
 	_potted = potted
-	modulate = Color(0.26, 0.30, 0.27, 0.65) if potted else Color(1, 1, 1, 1)
+	modulate = Color(0.32, 0.29, 0.25, 0.55) if potted else Color(1, 1, 1, 1)
 	tooltip_text = "Ball %d — %s" % [ball_number, "potted" if potted else "on the table"]
 
 

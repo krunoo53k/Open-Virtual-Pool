@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://scenes/ui/lamp/lamp_shade.gdshader" id="1_lamp"]
+
+[sub_resource type="ShaderMaterial" id="LampMat"]
+shader = ExtResource("1_lamp")
+
+[node name="Lamp" type="ColorRect"]
+custom_minimum_size = Vector2(112, 110)
+material = SubResource("LampMat")
+mouse_filter = 2
