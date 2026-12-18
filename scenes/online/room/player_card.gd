@@ -13,9 +13,9 @@ extends PanelContainer
 @onready var _badge: Label = $Margin/VBox/Row/Badge
 @onready var _conn: Label = $Margin/VBox/Foot/Connection
 
-const READY_COLOR := Color("#D4AF37")
+const READY_COLOR := Color("#C9A24B")
 const WAIT_COLOR := Color("#CE6047")
-const EMPTY_COLOR := Color("#A6B2A7")
+const EMPTY_COLOR := Color("#9A917F")
 
 
 func present(seat: RoomSeat) -> void:
