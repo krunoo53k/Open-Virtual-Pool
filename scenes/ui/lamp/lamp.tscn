@@ -1,32 +1,11 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
-[sub_resource type="StyleBoxFlat" id="LampShade"]
-bg_color = Color(0.180, 0.361, 0.263, 1)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
+[ext_resource type="Shader" path="res://scenes/ui/lamp/lamp_shade.gdshader" id="1_lamp"]
 
-[node name="Lamp" type="Control"]
-custom_minimum_size = Vector2(112, 85)
+[sub_resource type="ShaderMaterial" id="LampMat"]
+shader = ExtResource("1_lamp")
 
-[node name="Cord" type="ColorRect" parent="."]
-offset_left = 55.0
-offset_top = 0.0
-offset_right = 57.0
-offset_bottom = 58.0
-color = Color(0.478, 0.353, 0.204, 0.55)
-
-[node name="Shade" type="PanelContainer" parent="."]
-offset_left = 0.0
-offset_top = 58.0
-offset_right = 112.0
-offset_bottom = 71.0
-theme_override_styles/panel = SubResource("LampShade")
-
-[node name="Bulb" type="ColorRect" parent="."]
-offset_left = 10.0
-offset_top = 71.0
-offset_right = 102.0
-offset_bottom = 75.0
-color = Color(0.9098, 0.8510, 0.6902, 0.75)
+[node name="Lamp" type="ColorRect"]
+custom_minimum_size = Vector2(112, 110)
+material = SubResource("LampMat")
+mouse_filter = 2
