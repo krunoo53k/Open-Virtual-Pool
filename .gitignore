@@ -28,3 +28,4 @@ mono_crash.*.json
 bin/*.so
 bin/*.dll
 bin/*.dylib
+__pycache__/
