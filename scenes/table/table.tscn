@@ -1,4 +1,4 @@
-[gd_scene load_steps=18 format=3]
+[gd_scene load_steps=24 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/table/set_rails/set_rails.tscn" id="1_set_rails"]
 [ext_resource type="PackedScene" path="res://scenes/table/set_cushions/set_cushions.tscn" id="2_set_cush"]
@@ -12,10 +12,14 @@
 [ext_resource type="Mesh" path="res://assets/models/pocket_facings.obj" id="11_facing_mesh"]
 [ext_resource type="Texture2D" path="res://assets/textures/pocket_dark.png" id="13_dark_tex"]
 [ext_resource type="Texture2D" path="res://assets/textures/leather.png" id="14_leather_tex"]
+[ext_resource type="Mesh" path="res://assets/models/chrome_trim.obj" id="15_chrome_mesh"]
+[ext_resource type="Mesh" path="res://assets/models/sight_diamonds.obj" id="16_sights_mesh"]
+[ext_resource type="Mesh" path="res://assets/models/tray_balls.obj" id="17_tray_balls_mesh"]
+[ext_resource type="Texture2D" path="res://assets/textures/tray_balls.png" id="18_tray_balls_tex"]
 
 [sub_resource type="StandardMaterial3D" id="ClothMat"]
 albedo_texture = ExtResource("7_felt")
-roughness = 0.95
+roughness = 0.94
 
 [sub_resource type="StandardMaterial3D" id="SlateMat"]
 albedo_color = Color(0.015, 0.015, 0.018, 1)
@@ -23,7 +27,7 @@ roughness = 0.8
 
 [sub_resource type="StandardMaterial3D" id="WoodMat"]
 albedo_texture = ExtResource("8_wood")
-roughness = 0.42
+roughness = 0.28
 
 [sub_resource type="StandardMaterial3D" id="FunnelMat"]
 albedo_texture = ExtResource("13_dark_tex")
@@ -34,6 +38,19 @@ cull_mode = 2
 [sub_resource type="StandardMaterial3D" id="FacingMat"]
 albedo_texture = ExtResource("14_leather_tex")
 roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="ChromeMat"]
+albedo_color = Color(0.86, 0.89, 0.92, 1)
+metallic = 0.62
+roughness = 0.22
+
+[sub_resource type="StandardMaterial3D" id="IvoryMat"]
+albedo_color = Color(0.92, 0.89, 0.80, 1)
+roughness = 0.32
+
+[sub_resource type="StandardMaterial3D" id="TrayBallMat"]
+albedo_texture = ExtResource("18_tray_balls_tex")
+roughness = 0.18
 
 [node name="Table" type="Node3D"]
 
@@ -48,6 +65,18 @@ material_override = SubResource("SlateMat")
 [node name="Frame" type="MeshInstance3D" parent="."]
 mesh = ExtResource("6_frame_mesh")
 material_override = SubResource("WoodMat")
+
+[node name="ChromeTrim" type="MeshInstance3D" parent="."]
+mesh = ExtResource("15_chrome_mesh")
+material_override = SubResource("ChromeMat")
+
+[node name="SightDiamonds" type="MeshInstance3D" parent="."]
+mesh = ExtResource("16_sights_mesh")
+material_override = SubResource("IvoryMat")
+
+[node name="TrayBalls" type="MeshInstance3D" parent="."]
+mesh = ExtResource("17_tray_balls_mesh")
+material_override = SubResource("TrayBallMat")
 
 [node name="ThroatMeshes" type="MeshInstance3D" parent="."]
 mesh = ExtResource("10_funnel_mesh")

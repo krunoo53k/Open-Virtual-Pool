@@ -182,16 +182,26 @@ The result panel's button emits the same menu intent as the pause menu;
 ## Art assets
 
 The table cloth and slate (with the six pocket openings cut through), black
-pocket throats with thin leather facings, a walnut rail/frame with the long
-rails split at the side pockets, the ball sphere and all 21 textures are
-generated in Blender from the same geometry numbers `TableLayout` carries.
-The pocket openings are also cut through the decorative apron so nothing shows
-through the throat. The hole sizes come from the pocket region, not from a
-photograph: a corner hole is centred on the drop point with a radius equal to
-the 44.45 mm shelf depth, so its near edge is the mouth line and its centre is
-the drop line — a ball looks over the hole exactly when it is in the pocket
-region, and disappears when the core drops it. Side pockets have a 6.35 mm
-shelf, so their jaw-tip half-width at the mouth centre is already honest.
+pocket throats with chamfered leather facings and swept chrome irons, a walnut
+rail/frame with the long rails split at the side pockets, a machined chrome rail
+wrap with mother-of-pearl sight diamonds, a recessed walnut cabinet with angled
+tapered legs and chrome disc feet, a ball-return drawer with six balls, the ball
+sphere and all 24 textures are generated in Blender from the same geometry
+numbers `TableLayout` carries. The pocket openings are also cut through the
+decorative apron so nothing shows through the throat.
+
+The hole sizes come from the core's pocket state machine, not from a photograph:
+the core marks a ball pocketed when its **centre** crosses the drop line, one
+`shelf_depth` behind the mouth line (jaw tip to jaw tip), with the crossing
+between the jaw tips. Corner holes are therefore centred on the drop point
+(`mouth_centre + centreline * 44.45 mm`) with radius equal to the shelf depth:
+their near edge is exactly the mouth line and their centre exactly the drop
+line, so the whole ball is over the hole the moment the core drops it. Side
+pockets have a 6.35 mm shelf, so a hole of the jaw-tip half-width at the mouth
+centre (64.262 mm radius) contains the side drop line and the whole ball at
+the moment of capture. The pocketed region is expressed by the hole itself —
+there is no overlay on the cloth.
+
 The wooden rails are offset outward from the cushion noses:
 originally both boxes shared a top and an inner face, which z-fought along every
 rail. The cushions themselves keep the core's exact positions and spans. The source scene
