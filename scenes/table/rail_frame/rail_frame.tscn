@@ -5,7 +5,7 @@
 
 [sub_resource type="StandardMaterial3D" id="WoodMat"]
 albedo_texture = ExtResource("2_wood")
-roughness = 0.42
+roughness = 0.28
 
 [node name="RailFrame" type="Node3D"]
 
