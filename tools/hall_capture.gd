@@ -12,6 +12,7 @@ extends Node
 ## cam=wall   straight-on at the back bar / banners
 ## cam=bar    from the bar end looking back over the table
 ## cam=banner close head-on at one script banner
+## cam=cue    the match's own cue-stick eye, right behind the cue ball
 
 const MATCH := "res://scenes/match/match.tscn"
 
@@ -20,10 +21,10 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out := _arg(args, "out", "user://hall_capture.png")
 	var cam := _arg(args, "cam", "table")
-	var match := (load(MATCH) as PackedScene).instantiate()
-	add_child(match)
+	var match_root := (load(MATCH) as PackedScene).instantiate()
+	add_child(match_root)
 	if _arg(args, "nohud", "") == "1":
-		var hud := match.get_node_or_null("Hud")
+		var hud := match_root.get_node_or_null("Hud")
 		if hud != null:
 			hud.visible = false
 	# let the match finish wiring; its CameraRig re-arms TableCamera.current
@@ -72,6 +73,15 @@ func _place_camera(cam: String) -> Camera3D:
 			c.fov = 62.0
 			c.position = Vector3(1.27, 1.30, 1.60)
 			c.look_at_from_position(c.position, Vector3(1.27, 0.10, -0.70), Vector3.UP)
+		"cue":
+			# same pose as CameraRig.follow_aim for the live aim state
+			var aim_view := get_node("Match/AimView") as AimView
+			var cue_pos: Vector3 = aim_view.get_cue_position()
+			var state: AimViewState = aim_view.get_state()
+			var aim := deg_to_rad(state.level_aim_deg if state != null else 0.0)
+			var flat := Vector3(cos(aim), 0.0, -sin(aim))
+			c.position = cue_pos - flat * 0.9 + Vector3(0.0, 0.38, 0.0)
+			c.look_at(cue_pos, Vector3.UP)
 		_:
 			c.queue_free()  # keep the match's own table eye
 			return null

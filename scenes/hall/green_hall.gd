@@ -19,10 +19,10 @@ const ROOM_Z1 := 3.3
 const LAMP_XS := [0.50, 1.27, 2.04]        # a row along the table's long axis
 const LAMP_Z := -0.635                     # the table centreline
 const SHADE_Y := 1.05                      # shade centre, ~1 m over the cloth
-const LAMP_GLOW := Color(0.38, 0.90, 0.62)     # the green pool on the felt
+const LAMP_GLOW := Color(1.0, 0.96, 0.82)      # warm ivory lamp light; the felt supplies the green
 const SHADE_GLOW := Color(0.05, 0.42, 0.33)    # emissive shade body
-const BULB_GLOW := Color(2.0, 4.6, 3.5)         # HDR core; the bloom eats this
-const SPOT_ENERGY := 5.5
+const BULB_GLOW := Color(1.0, 3.0, 2.2)         # HDR core; just over the bloom threshold
+const SPOT_ENERGY := 1.4
 const SPOT_ANGLE := 68.0
 
 # --- surfaces --------------------------------------------------------------------
@@ -187,7 +187,7 @@ func _build_bar() -> void:
 	strip.albedo_color = Color(0.02, 0.012, 0.008)
 	strip.emission_enabled = true
 	strip.emission = Color(1.0, 0.50, 0.26)
-	strip.emission_energy_multiplier = 0.28
+	strip.emission_energy_multiplier = 0.18
 	_box(Vector3(4.6, 1.15, 0.02), Vector3(1.27, 0.50, ROOM_Z1 - 0.16), strip)
 
 	# the counter itself
@@ -197,8 +197,9 @@ func _build_bar() -> void:
 	# lit script wordmark on the counter front, facing the table
 	var front := StandardMaterial3D.new()
 	front.albedo_texture = BARFRONT_TEX
+	front.albedo_color = Color(0.55, 0.50, 0.42)
 	front.emission_enabled = true
-	front.emission = Color(0.24, 0.25, 0.23)
+	front.emission = Color(0.035, 0.035, 0.032)
 	front.emission_texture = BARFRONT_TEX
 	_plane(Vector2(5.4, 1.05), Vector3(1.27, -0.275, 2.199), front)
 
@@ -208,7 +209,7 @@ func _build_bar() -> void:
 	bar_spot.position = Vector3(1.27, 2.40, 1.85)
 	bar_spot.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	bar_spot.light_color = BAR_GLOW
-	bar_spot.light_energy = 12.0
+	bar_spot.light_energy = 2.5
 	bar_spot.spot_angle = 74.0
 	bar_spot.spot_range = 7.0
 	add_child(bar_spot)
@@ -217,7 +218,7 @@ func _build_bar() -> void:
 	shelf_spot.position = Vector3(1.27, 2.55, 2.95)
 	shelf_spot.rotation_degrees = Vector3(-90.0, 0.0, 0.0)
 	shelf_spot.light_color = BAR_GLOW
-	shelf_spot.light_energy = 7.0
+	shelf_spot.light_energy = 2.0
 	shelf_spot.spot_angle = 50.0
 	shelf_spot.spot_range = 4.5
 	add_child(shelf_spot)
@@ -230,15 +231,17 @@ func _build_signage() -> void:
 	for x in [0.30, 2.75]:
 		var m := StandardMaterial3D.new()
 		m.albedo_texture = BANNER_TEX
+		m.albedo_color = Color(0.55, 0.50, 0.42)
 		m.emission_enabled = true
-		m.emission = Color(0.20, 0.22, 0.21)
+		m.emission = Color(0.02, 0.022, 0.02)
 		m.emission_texture = BANNER_TEX
 		_plane(Vector2(2.0, 0.62), Vector3(x, 2.05, ROOM_Z1 - 0.06), m)
 
 	var sign_mat := StandardMaterial3D.new()
 	sign_mat.albedo_texture = SIGN_TEX
+	sign_mat.albedo_color = Color(0.60, 0.55, 0.48)
 	sign_mat.emission_enabled = true
-	sign_mat.emission = Color(0.22, 0.20, 0.19)
+	sign_mat.emission = Color(0.03, 0.028, 0.026)
 	sign_mat.emission_texture = SIGN_TEX
 	_plane(Vector2(1.4, 0.5), Vector3(4.9, 1.9, ROOM_Z1 - 0.06), sign_mat)
 

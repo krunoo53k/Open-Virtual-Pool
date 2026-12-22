@@ -21,52 +21,68 @@
 
 [sub_resource type="StandardMaterial3D" id="M00"]
 albedo_texture = ExtResource("t00")
-roughness = 0.40
+albedo_color = Color(0.80, 0.80, 0.78, 1)
+roughness = 0.35
 [sub_resource type="StandardMaterial3D" id="M01"]
 albedo_texture = ExtResource("t01")
-roughness = 0.40
+albedo_color = Color(0.80, 0.80, 0.78, 1)
+roughness = 0.35
 [sub_resource type="StandardMaterial3D" id="M02"]
 albedo_texture = ExtResource("t02")
-roughness = 0.40
+albedo_color = Color(0.80, 0.80, 0.78, 1)
+roughness = 0.35
 [sub_resource type="StandardMaterial3D" id="M03"]
 albedo_texture = ExtResource("t03")
-roughness = 0.40
+albedo_color = Color(0.80, 0.80, 0.78, 1)
+roughness = 0.35
 [sub_resource type="StandardMaterial3D" id="M04"]
 albedo_texture = ExtResource("t04")
-roughness = 0.40
+albedo_color = Color(0.80, 0.80, 0.78, 1)
+roughness = 0.35
 [sub_resource type="StandardMaterial3D" id="M05"]
 albedo_texture = ExtResource("t05")
-roughness = 0.40
+albedo_color = Color(0.80, 0.80, 0.78, 1)
+roughness = 0.35
 [sub_resource type="StandardMaterial3D" id="M06"]
 albedo_texture = ExtResource("t06")
-roughness = 0.40
+albedo_color = Color(0.80, 0.80, 0.78, 1)
+roughness = 0.35
 [sub_resource type="StandardMaterial3D" id="M07"]
 albedo_texture = ExtResource("t07")
-roughness = 0.40
+albedo_color = Color(0.80, 0.80, 0.78, 1)
+roughness = 0.35
 [sub_resource type="StandardMaterial3D" id="M08"]
 albedo_texture = ExtResource("t08")
-roughness = 0.40
+albedo_color = Color(0.80, 0.80, 0.78, 1)
+roughness = 0.35
 [sub_resource type="StandardMaterial3D" id="M09"]
 albedo_texture = ExtResource("t09")
-roughness = 0.40
+albedo_color = Color(0.80, 0.80, 0.78, 1)
+roughness = 0.35
 [sub_resource type="StandardMaterial3D" id="M10"]
 albedo_texture = ExtResource("t10")
-roughness = 0.40
+albedo_color = Color(0.80, 0.80, 0.78, 1)
+roughness = 0.35
 [sub_resource type="StandardMaterial3D" id="M11"]
 albedo_texture = ExtResource("t11")
-roughness = 0.40
+albedo_color = Color(0.80, 0.80, 0.78, 1)
+roughness = 0.35
 [sub_resource type="StandardMaterial3D" id="M12"]
 albedo_texture = ExtResource("t12")
-roughness = 0.40
+albedo_color = Color(0.80, 0.80, 0.78, 1)
+roughness = 0.35
 [sub_resource type="StandardMaterial3D" id="M13"]
 albedo_texture = ExtResource("t13")
-roughness = 0.40
+albedo_color = Color(0.80, 0.80, 0.78, 1)
+roughness = 0.35
 [sub_resource type="StandardMaterial3D" id="M14"]
 albedo_texture = ExtResource("t14")
-roughness = 0.40
+albedo_color = Color(0.80, 0.80, 0.78, 1)
+roughness = 0.35
 [sub_resource type="StandardMaterial3D" id="M15"]
 albedo_texture = ExtResource("t15")
-roughness = 0.40
+albedo_color = Color(0.80, 0.80, 0.78, 1)
+roughness = 0.35
 
 [node name="Ball" type="Node3D"]
 script = ExtResource("1_ball")
