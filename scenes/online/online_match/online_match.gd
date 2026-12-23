@@ -455,6 +455,9 @@ func _on_error(code: String, message: String, seq: int) -> void:
 	_commits.clear()
 	_in_flight.clear()
 	_active_commit = {}
+	# A placement carried by the rejected stroke must not ride along on the
+	# next stroke after the rack has been restored.
+	_pending_place = {}
 	_playing = false
 	_judging_pending = false
 	_current_seq = -1
