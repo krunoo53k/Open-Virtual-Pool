@@ -414,6 +414,7 @@ func _on_error(code: String, message: String, seq: int) -> void:
 	if code == "invalid_placement" and seq >= 0:
 		_placement_rejects += 1
 		if _placement_rejects > 5:
+			error_seen.emit(code, message, seq)
 			_fail("placement rejected %d times at seq %d" % [_placement_rejects, seq])
 			return
 		# OnlineMatch dropped the rejected spot with the rollback; re-place
@@ -427,10 +428,10 @@ func _on_error(code: String, message: String, seq: int) -> void:
 # ---------------------------------------------------------------- ball-in-hand
 
 ## A rotating candidate search, gated by the same legality check the server
-## runs on the confirmed rack. Always check against the break-foul bound: a
-## spot behind the head string is legal whether or not the server has
-## `break_next` set, so a lag in the confirmed state cannot hand it a spot
-## it rejects with `invalid_placement`.
+## runs on the confirmed rack. Normally use the confirmed `break_next` so
+## unrestricted ball-in-hand still exercises up-table spots; after a rejection,
+## constrain the search behind the head string, which is legal whichever way
+## the server has `break_next` set.
 func _try_place(game) -> bool:
 	var sim = game.get_node("Simulation")
 	var layout: TableLayout = sim.layout
@@ -438,6 +439,7 @@ func _try_place(game) -> bool:
 	var input = game.get_node("BallInHandInput")
 	if layout == null or input == null or not input.is_active():
 		return false
+	var strict := _placement_rejects > 0 or bool(online._confirmed_state.break_next)
 	_place_attempt += 1
 	for i in range(48):
 		var idx: int = (i * 7 + _place_attempt * 5) % 48
@@ -445,7 +447,7 @@ func _try_place(game) -> bool:
 			layout.length * (0.08 + 0.03 * float(idx % 12)),
 			layout.ball_radius,
 			-layout.width * (0.1 + 0.16 * float(idx / 12)))
-		if not CuePlacement.is_legal(spot, layout, rack, CuePlacement.DEFAULT_TOLERANCE, true):
+		if not CuePlacement.is_legal(spot, layout, rack, CuePlacement.DEFAULT_TOLERANCE, strict):
 			continue
 		if input.place_at(spot):
 			return true
