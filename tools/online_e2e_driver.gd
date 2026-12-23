@@ -57,6 +57,8 @@ var _shot_seq_in_flight := -1
 var _turn_ms := 0
 var _placed_this_turn := false
 var _place_attempt := 0
+var _placement_rejects := 0
+var _retry_after_ms := 0
 var _inject_invalid := false
 var _invalid_sent := false
 var _invalid_awaiting := false
@@ -301,6 +303,8 @@ func _tick_playing(delta: float) -> void:
 			_invalid_awaiting = false
 			_invalid_sent = true
 		return
+	if Time.get_ticks_msec() < _retry_after_ms:
+		return
 	if phase == "BallInHand":
 		if not _placed_this_turn:
 			if _try_place(game):
@@ -365,6 +369,7 @@ func _on_commit(data: Dictionary) -> void:
 	var seq := int(data.get("seq", -1))
 	if seq > _last_confirmed:
 		_last_confirmed = seq
+		_placement_rejects = 0
 		if _shot_seq_in_flight == seq or _shot_seq_in_flight == seq - 1:
 			_shot_seq_in_flight = -1
 		shot_applied.emit(seq)
@@ -406,19 +411,30 @@ func _on_error(code: String, message: String, seq: int) -> void:
 	if seq >= 0 and seq == _shot_seq_in_flight:
 		# Rejected: OnlineMatch restored the confirmed rack; plan again.
 		_shot_seq_in_flight = -1
+	if code == "invalid_placement" and seq >= 0:
+		_placement_rejects += 1
+		if _placement_rejects > 5:
+			_fail("placement rejected %d times at seq %d" % [_placement_rejects, seq])
+			return
+		# OnlineMatch dropped the rejected spot with the rollback; re-place
+		# on a later tick instead of resending the same spot in a tight loop.
+		_placed_this_turn = false
+		_place_attempt += 1
+		_retry_after_ms = Time.get_ticks_msec() + 150
 	error_seen.emit(code, message, seq)
 
 
 # ---------------------------------------------------------------- ball-in-hand
 
-## A rotating candidate search, gated by the client-side legality check. The
-## break-foul bound (cue behind the head spot while `break_next`) travels with
-## the confirmed state, exactly as the server's wire validation enforces it;
-## any other rejection there would surface as an ERROR the orchestrator flags.
+## A rotating candidate search, gated by the same legality check the server
+## runs on the confirmed rack. Always check against the break-foul bound: a
+## spot behind the head string is legal whether or not the server has
+## `break_next` set, so a lag in the confirmed state cannot hand it a spot
+## it rejects with `invalid_placement`.
 func _try_place(game) -> bool:
 	var sim = game.get_node("Simulation")
 	var layout: TableLayout = sim.layout
-	var rack: RackState = game.rack
+	var rack: RackState = online._confirmed_rack
 	var input = game.get_node("BallInHandInput")
 	if layout == null or input == null or not input.is_active():
 		return false
@@ -429,8 +445,7 @@ func _try_place(game) -> bool:
 			layout.length * (0.08 + 0.03 * float(idx % 12)),
 			layout.ball_radius,
 			-layout.width * (0.1 + 0.16 * float(idx / 12)))
-		if not CuePlacement.is_legal(spot, layout, rack, CuePlacement.DEFAULT_TOLERANCE,
-				bool(online._confirmed_state.break_next)):
+		if not CuePlacement.is_legal(spot, layout, rack, CuePlacement.DEFAULT_TOLERANCE, true):
 			continue
 		if input.place_at(spot):
 			return true
